@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>NodeMCU Multitool</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--card2:#263449;--bd:#334155;--tx:#f1f5f9;--mut:#94a3b8;--acc:#14b8a6;--acc2:#0ea5e9;--ok:#22c55e;--err:#ef4444;--warn:#f59e0b}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:14px;line-height:1.4;padding-bottom:24px}
+header{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);padding:10px 14px}
+.hd-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.brand{font-weight:700;font-size:15px;color:var(--acc);letter-spacing:.3px}
+.clock{font-family:monospace;font-size:15px;font-weight:700;color:var(--tx)}
+.hd-sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--mut)}
+.badge{padding:2px 7px;border-radius:99px;background:var(--card2);border:1px solid var(--bd);color:var(--tx)}
+.badge.ok{border-color:rgba(34,197,94,.4);color:#86efac}
+.badge.warn{border-color:rgba(245,158,11,.4);color:#fde68a}
+.badge.err{border-color:rgba(239,68,68,.4);color:#fca5a5}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 12px 0;max-width:760px;margin:0 auto}
+nav button{background:var(--card);color:var(--mut);border:1px solid var(--bd);border-radius:10px;padding:9px 4px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
+nav button.active{background:linear-gradient(135deg,rgba(20,184,166,.22),rgba(14,165,233,.2));color:#fff;border-color:var(--acc)}
+main{max-width:760px;margin:0 auto;padding:12px}
+.tab{display:none;animation:fade .18s ease}
+.tab.active{display:block}
+@keyframes fade{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.card-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.card-t{font-size:14px;font-weight:700;color:#fff}
+.sub{font-size:12px;color:var(--mut)}
+.pray-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+@media(max-width:480px){.pray-grid{grid-template-columns:repeat(3,1fr)}}
+.pbox{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:8px 6px;text-align:center}
+.pbox.next{border-color:var(--acc);background:rgba(20,184,166,.15)}
+.pbox .pn{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+.pbox .pt{font-family:monospace;font-size:14px;font-weight:700;margin-top:2px}
+.cd{margin-top:10px;padding:8px 10px;border-radius:9px;background:rgba(14,165,233,.12);border:1px solid rgba(14,165,233,.3);font-size:12px;display:flex;justify-content:space-between}
+.pin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(max-width:520px){.pin-grid{grid-template-columns:1fr}}
+.pin-card{background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row-sb{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:480px){.grid2{grid-template-columns:1fr}}
+label{display:block;font-size:11px;color:var(--mut);margin-bottom:3px}
+input,select{width:100%;background:#0b1220;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:13px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+.btn{background:var(--acc);color:#042f2e;border:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+.btn:active{transform:scale(.97)}
+.btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--bd)}
+.btn.blue{background:var(--acc2);color:#082f49}
+.btn.red{background:var(--err);color:#fff}
+.btn.sm{padding:6px 10px;font-size:12px}
+.sw{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
+.sw input{opacity:0;width:0;height:0}
+.sl{position:absolute;inset:0;background:#475569;border-radius:99px;cursor:pointer;transition:.2s}
+.sl:before{content:"";position:absolute;height:20px;width:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+.sl{background:var(--acc)}
+.sw input:checked+.sl:before{transform:translateX(20px)}
+details{margin-top:8px;border-top:1px solid rgba(51,65,85,.7);padding-top:8px}
+summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-weight:600}
+.term-tools{display:grid;grid-template-columns:120px 1fr auto;gap:6px;margin-bottom:8px;align-items:center}
+@media(max-width:480px){.term-tools{grid-template-columns:1fr 1fr}.term-tools .flt{grid-column:span 2}}
+.term-box{background:#05080f;border:1px solid var(--bd);border-radius:10px;height:330px;overflow-y:auto;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#cbd5e1;white-space:pre-wrap;word-break:break-word}
+.term-box .tx{color:#5eead4}
+.term-send{display:grid;grid-template-columns:1fr 84px auto;gap:6px;margin-top:8px}
+.prog{height:10px;background:#0b1220;border:1px solid var(--bd);border-radius:99px;overflow:hidden;margin-top:8px;display:none}
+.prog div{height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .15s}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;border:1px solid var(--acc);padding:8px 14px;border-radius:99px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:50}
+.toast.show{opacity:1}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stat{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px;text-align:center}
+.stat .k{font-size:11px;color:var(--mut)}
+.stat .v{font-size:14px;font-weight:700;margin-top:2px;font-family:monospace}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd-top">
+    <div class="brand">NodeMCU Multitool</div>
+    <div class="clock" id="clk">--:--:--</div>
+  </div>
+  <div class="hd-sub">
+    <span class="badge ok" id="st-wifi">AP/STA: -</span>
+    <span class="badge" id="st-ip">IP: 192.168.4.1</span>
+    <span class="badge" id="st-ntp">NTP: Belum Sync</span>
+  </div>
+</header>
+
+<nav>
+  <button class="active" data-tab="t-sholat">Sholat &amp; Pin</button>
+  <button data-tab="t-uart">UART Serial</button>
+  <button data-tab="t-wd">Watchdog</button>
+  <button data-tab="t-sys">Sistem</button>
+</nav>
+
+<main>
+  <section id="t-sholat" class="tab active">
+    <div class="card">
+      <div class="card-h">
+        <div>
+          <div class="card-t">Jadwal Sholat (Hisab NU)</div>
+          <div class="sub" id="p-date">Menunggu waktu lokal...</div>
+        </div>
+        <button class="btn sec sm" onclick="loadState()">Muat Ulang</button>
+      </div>
+      <div class="pray-grid" id="pray-grid">
+        <div class="pbox" data-p="subuh"><div class="pn">Subuh</div><div class="pt">--:--</div></div>
+        <div class="pbox" data-p="dzuhur"><div class="pn">Dzuhur</div><div class="pt">--:--</div></div>
+        <div class="pbox" data-p="ashar"><div class="pn">Ashar</div><div class="pt">--:--</div></div>
+        <div class="pbox" data-p="maghrib"><div class="pn">Maghrib</div><div class="pt">--:--</div></div>
+        <div class="pbox" data-p="isya"><div class="pn">Isya</div><div class="pt">--:--</div></div>
+      </div>
+      <div class="cd">
+        <span id="next-name">Berikutnya: -</span>
+        <strong id="next-cd">--:--:--</strong>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t">Kontrol Pin GPIO</div>
+        <span class="sub">D1, D2, D5, D6</span>
+      </div>
+      <div class="pin-grid" id="pin-grid"></div>
+    </div>
+  </section>
+
+  <section id="t-uart" class="tab">
+    <div class="card">
+      <div class="card-h">
+        <div>
+          <div class="card-t">Wireless UART (D7 RX / D8 TX)</div>
+          <div class="sub">PuTTY Raw TCP: <strong id="tcp-info">IP:2323</strong></div>
+        </div>
+        <span class="badge ok" id="uart-st">Aktif</span>
+      </div>
+      <div class="term-tools">
+        <select id="u-baud" onchange="setBaud()">
+          <option value="9600">9600 bps</option>
+          <option value="19200">19200 bps</option>
+          <option value="57600">57600 bps</option>
+          <option value="115200" selected>115200 bps</option>
+          <option value="230400">230400 bps</option>
+          <option value="460800">460800 bps</option>
+          <option value="921600">921600 bps</option>
+        </select>
+        <input class="flt" id="u-flt" placeholder="Filter kata kunci log..." oninput="renderTerm()">
+        <div class="row">
+          <button class="btn sec sm" id="btn-pause" onclick="togglePause()">Pause</button>
+          <button class="btn sec sm" onclick="clearTerm()">Clear</button>
+        </div>
+      </div>
+      <label class="row" style="margin-bottom:6px;cursor:pointer;display:inline-flex">
+        <input type="checkbox" id="u-scroll" checked style="width:auto"> Auto-scroll log terbaru
+      </label>
+      <div class="term-box" id="term-box"></div>
+      <div class="term-send">
+        <input id="u-in" placeholder="Ketik perintah (mis. ls, reboot, u-boot)..." onkeydown="if(event.key==='Enter')sendUart()">
+        <select id="u-eol">
+          <option value="\n">\n (LF)</option>
+          <option value="\r\n">\r\n (CRLF)</option>
+          <option value="">Tanpa</option>
+        </select>
+        <button class="btn" onclick="sendUart()">Kirim</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-wd" class="tab">
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t">Watchdog &amp; Auto-Reboot</div>
+        <label class="sw"><input type="checkbox" id="wd-en"><span class="sl"></span></label>
+      </div>
+      <div class="stat-grid">
+        <div class="stat"><div class="k">Target</div><div class="v" id="wd-st-ip">-</div></div>
+        <div class="stat"><div class="k">Status</div><div class="v" id="wd-st-ok">Idle</div></div>
+        <div class="stat"><div class="k">Gagal</div><div class="v" id="wd-st-fail">0</div></div>
+      </div>
+      <div class="grid2">
+        <div><label>IP Target (Router/B860H)</label><input id="wd-ip" placeholder="192.168.1.1"></div>
+        <div><label>Pin Relay Watchdog</label>
+          <select id="wd-pin">
+            <option value="D1">D1 (GPIO5)</option>
+            <option value="D2">D2 (GPIO4)</option>
+            <option value="D5">D5 (GPIO14)</option>
+            <option value="D6">D6 (GPIO12)</option>
+          </select>
+        </div>
+        <div><label>Interval Cek (detik)</label><input id="wd-int" type="number" min="10" value="60"></div>
+        <div><label>Batas Gagal sebelum Reboot</label><input id="wd-max" type="number" min="1" value="3"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" onclick="saveWd()">Simpan Watchdog</button>
+        <button class="btn red" onclick="rebootTarget()">Reboot Target Sekarang</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-sys" class="tab">
+    <div class="card">
+      <div class="card-t" style="margin-bottom:8px">Wi-Fi (AP + STA Otomatis)</div>
+      <div class="grid2">
+        <div><label>SSID Router / OpenWrt (STA)</label><input id="sta-s" placeholder="Nama Wi-Fi OpenWrt"></div>
+        <div><label>Password STA</label><input id="sta-p" type="password" placeholder="Kosongkan jika tetap"></div>
+      </div>
+      <details>
+        <summary>Pengaturan Hotspot NodeMCU (AP)</summary>
+        <div class="grid2" style="margin-top:8px">
+          <div><label>SSID Hotspot (AP)</label><input id="ap-s" value="NodeMCU-Tool"></div>
+          <div><label>Password AP (min. 8 karakter)</label><input id="ap-p" type="password" placeholder="Kosongkan = Open"></div>
+        </div>
+      </details>
+      <button class="btn" style="margin-top:10px" onclick="saveWifi()">Simpan Wi-Fi</button>
+    </div>
+
+    <div class="card">
+      <div class="card-t" style="margin-bottom:8px">Waktu NTP &amp; Lokasi Sholat NU</div>
+      <div class="grid2">
+        <div><label>Server NTP Lokal (OpenWrt)</label><input id="ntp-srv" placeholder="192.168.1.1"></div>
+        <div><label>Zona Waktu (UTC Offset)</label><input id="ntp-tz" type="number" value="7"></div>
+        <div><label>Lintang (Latitude)</label><input id="geo-lat" step="0.0001" placeholder="0.5071"></div>
+        <div><label>Bujur (Longitude)</label><input id="geo-lon" step="0.0001" placeholder="101.4478"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" onclick="saveSys()">Simpan Waktu &amp; Lokasi</button>
+        <button class="btn blue" onclick="syncNtp()">Sync NTP Sekarang</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-t" style="margin-bottom:8px">Backup &amp; OTA Update</div>
+      <div class="row" style="margin-bottom:10px">
+        <a class="btn sec sm" href="/api/backup" download="config.json" style="text-decoration:none">Download config.json</a>
+        <label class="btn sec sm" style="margin:0;cursor:pointer">Restore config.json<input type="file" accept=".json" hidden onchange="restoreCfg(this.files[0])"></label>
+      </div>
+      <label>Upload Firmware (.bin / .bin.gz)</label>
+      <div class="row">
+        <input type="file" id="ota-f" accept=".bin,.gz" style="flex:1">
+        <button class="btn" onclick="uploadOta()">Update OTA</button>
+      </div>
+      <div class="prog" id="ota-prog"><div id="ota-bar"></div></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const PINS=['D1','D2','D5','D6'];
+let logBuf=[],paused=false,nextEpoch=0,pinCfg={};
+PINS.forEach(p=>pinCfg[p]={on:false,mode:'manual',off:-10,dur:15});
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,.tab').forEach(e=>e.classList.remove('active'));
+  b.classList.add('active');$(b.dataset.tab).classList.add('active');
+});
+
+function renderPins(){
+  $('pin-grid').innerHTML=PINS.map(p=>{
+    const c=pinCfg[p]||{on:false,mode:'manual',off:-10,dur:15};
+    return `<div class="pin-card">
+      <div class="row-sb">
+        <strong>Pin ${p}</strong>
+        <label class="sw"><input type="checkbox" ${c.on?'checked':''} onchange="togglePin('${p}',this.checked)"><span class="sl"></span></label>
+      </div>
+      <div style="margin-top:8px">
+        <select onchange="pinCfg['${p}'].mode=this.value">
+          <option value="manual" ${c.mode==='manual'?'selected':''}>Manual</option>
+          <option value="sholat" ${c.mode==='sholat'?'selected':''}>Ikut Jadwal Sholat</option>
+          <option value="watchdog" ${c.mode==='watchdog'?'selected':''}>Watchdog</option>
+        </select>
+      </div>
+      <details>
+        <summary>Pengaturan Timer</summary>
+        <div class="grid2" style="margin-top:6px">
+          <div><label>Offset (mnt)</label><input type="number" value="${c.off}" onchange="pinCfg['${p}'].off=+this.value"></div>
+          <div><label>Durasi (mnt)</label><input type="number" min="1" value="${c.dur}" onchange="pinCfg['${p}'].dur=+this.value"></div>
+        </div>
+        <button class="btn sec sm" style="margin-top:8px;width:100%" onclick="savePin('${p}')">Simpan ${p}</button>
+      </details>
+    </div>`;
+  }).join('');
+}
+
+async function api(url,opt){
+  try{const r=await fetch(url,opt);if(!r.ok)throw 0;return await r.json()}
+  catch(e){return null}
+}
+
+async function loadState(){
+  const d=await api('/api/state');
+  if(!d)return;
+  if(d.ip){$('st-ip').textContent='IP: '+d.ip;$('tcp-info').textContent=d.ip+':2323'}
+  if(d.wifi){$('st-wifi').textContent=d.wifi;$('st-wifi').className='badge '+(d.staOk?'ok':'warn')}
+  if(d.ntpSync!==undefined){$('st-ntp').textContent=d.ntpSync?'NTP: OK':'NTP: Lokal'}
+  if(d.date)$('p-date').textContent=d.date;
+  if(d.prayers){
+    Object.entries(d.prayers).forEach(([k,v])=>{
+      const el=document.querySelector(`.pbox[data-p="${k}"]`);
+      if(el){el.querySelector('.pt').textContent=v;el.classList.toggle('next',k===d.nextName)}
+    });
+    $('next-name').textContent='Berikutnya: '+(d.nextName||'-').toUpperCase();
+    nextEpoch=d.nextSec||0;
+  }
+  if(d.pins){pinCfg=d.pins;renderPins()}
+  if(d.baud)$('u-baud').value=d.baud;
+  if(d.wd){
+    $('wd-en').checked=!!d.wd.en;$('wd-ip').value=d.wd.ip||'';
+    $('wd-pin').value=d.wd.pin||'D5';$('wd-int').value=d.wd.int||60;$('wd-max').value=d.wd.max||3;
+    $('wd-st-ip').textContent=d.wd.ip||'-';$('wd-st-ok').textContent=d.wd.online?'Online':'Offline';
+    $('wd-st-fail').textContent=d.wd.fail||0;
+  }
+  if(d.sys){
+    $('sta-s').value=d.sys.staS||'';$('ap-s').value=d.sys.apS||'NodeMCU-Tool';
+    $('ntp-srv').value=d.sys.ntp||'';$('ntp-tz').value=d.sys.tz??7;
+    $('geo-lat').value=d.sys.lat||'';$('geo-lon').value=d.sys.lon||'';
+  }
+}
+
+function togglePin(p,v){pinCfg[p].on=v;api('/api/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p,on:v})}).then(()=>toast(p+' '+(v?'ON':'OFF')))}
+function savePin(p){api('/api/pin/cfg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p,...pinCfg[p]})}).then(()=>toast('Timer '+p+' disimpan'))}
+function setBaud(){api('/api/uart/baud?v='+$('u-baud').value).then(()=>toast('Baudrate: '+$('u-baud').value))}
+function togglePause(){paused=!paused;$('btn-pause').textContent=paused?'Resume':'Pause';$('uart-st').textContent=paused?'Paused':'Aktif';$('uart-st').className='badge '+(paused?'warn':'ok')}
+function clearTerm(){logBuf=[];$('term-box').textContent=''}
+function appendLog(txt,isTx){
+  if(!txt)return;
+  logBuf.push({t:txt,tx:!!isTx});
+  if(logBuf.length>300)logBuf.shift();
+  if(!paused)renderTerm();
+}
+function renderTerm(){
+  const flt=$('u-flt').value.toLowerCase(),box=$('term-box');
+  box.innerHTML=logBuf.filter(x=>!flt||x.t.toLowerCase().includes(flt))
+    .map(x=>x.tx?`<span class="tx">&gt; ${esc(x.t)}</span>`:esc(x.t)).join('');
+  if($('u-scroll').checked&&!paused)box.scrollTop=box.scrollHeight;
+}
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function sendUart(){
+  const i=$('u-in'),v=i.value,eol=$('u-eol').value.replace('\\r','\r').replace('\\n','\n');
+  if(!v&&!eol)return;
+  fetch('/api/uart/send',{method:'POST',headers:{'Content-Type':'text/plain'},body:v+eol});
+  appendLog(v+'\n',true);i.value='';
+}
+async function pollUart(){
+  if($('t-uart').classList.contains('active')&&!paused){
+    try{const r=await fetch('/api/uart/read');if(r.ok){const t=await r.text();if(t)appendLog(t,false)}}catch(e){}
+  }
+}
+function saveWd(){api('/api/wd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({en:$('wd-en').checked,ip:$('wd-ip').value,pin:$('wd-pin').value,int:+$('wd-int').value,max:+$('wd-max').value})}).then(()=>toast('Watchdog disimpan'))}
+function rebootTarget(){if(confirm('Putus & nyalakan ulang daya target?'))api('/api/wd/reboot',{method:'POST'}).then(()=>toast('Reboot dikirim'))}
+function saveWifi(){api('/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({staS:$('sta-s').value,staP:$('sta-p').value,apS:$('ap-s').value,apP:$('ap-p').value})}).then(()=>toast('Wi-Fi disimpan, restart...'))}
+function saveSys(){api('/api/sys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ntp:$('ntp-srv').value,tz:+$('ntp-tz').value,lat:+$('geo-lat').value,lon:+$('geo-lon').value})}).then(()=>toast('Waktu & lokasi disimpan'))}
+function syncNtp(){toast('Menyinkronkan NTP...');api('/api/ntp/sync',{method:'POST'}).then(()=>{toast('NTP tersinkron');loadState()})}
+function restoreCfg(f){
+  if(!f)return;const r=new FileReader();
+  r.onload=()=>api('/api/backup',{method:'POST',headers:{'Content-Type':'application/json'},body:r.result}).then(()=>toast('Config dipulihkan'));
+  r.readAsText(f);
+}
+function uploadOta(){
+  const f=$('ota-f').files[0];if(!f)return toast('Pilih file .bin/.gz');
+  const fd=new FormData();fd.append('update',f);
+  const x=new XMLHttpRequest();x.open('POST','/update');
+  $('ota-prog').style.display='block';
+  x.upload.onprogress=e=>{if(e.lengthComputable)$('ota-bar').style.width=(e.loaded/e.total*100)+'%'};
+  x.onload=()=>toast(x.status===200?'OTA berhasil! Reboot...':'OTA gagal');
+  x.send(fd);
+}
+
+setInterval(()=>{
+  const n=new Date();
+  $('clk').textContent=n.toTimeString().slice(0,8);
+  if(nextEpoch>0){
+    const s=Math.max(0,nextEpoch-Math.floor(Date.now()/1000));
+    const h=String(Math.floor(s/3600)).padStart(2,'0'),m=String(Math.floor(s%3600/60)).padStart(2,'0'),d=String(s%60).padStart(2,'0');
+    $('next-cd').textContent=`${h}:${m}:${d}`;
+  }
+},1000);
+setInterval(pollUart,700);
+renderPins();loadState();
+</script>
+</body>
+</html>
