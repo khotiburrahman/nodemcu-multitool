@@ -1,5 +1,6 @@
 #pragma once
 #include <ESP8266WiFi.h>
+#include <ESP8266mDNS.h>
 #include <time.h>
 #include <lwip/napt.h>
 #include <lwip/dns.h>
@@ -10,7 +11,20 @@
 
 static bool ntpSynced = false;
 static bool naptStarted = false;
+static bool mdnsStarted = false;
 static unsigned long lastNtpAttempt = 0;
+
+inline void startMdns() {
+  const char* host = strlen(cfg.mdnsName) > 0 ? cfg.mdnsName : "nodemcu";
+  if (mdnsStarted) {
+    MDNS.end();
+    mdnsStarted = false;
+  }
+  if (MDNS.begin(host)) {
+    MDNS.addService("http", "tcp", 80);
+    mdnsStarted = true;
+  }
+}
 
 inline bool syncNtpNow() {
   if (strlen(cfg.ntpServer) == 0) return false;
@@ -51,6 +65,8 @@ inline void setupWifi() {
   const char* apPass = strlen(cfg.apPass) >= 8 ? cfg.apPass : nullptr;
   WiFi.softAP(strlen(cfg.apSsid) ? cfg.apSsid : "NodeMCU-Tool", apPass);
 
+  startMdns();
+
   if (strlen(cfg.staSsid) > 0) {
     WiFi.begin(cfg.staSsid, cfg.staPass);
   }
@@ -62,9 +78,13 @@ inline String getActiveIp() {
 }
 
 inline void loopWifiNtp() {
+  if (mdnsStarted) {
+    MDNS.update();
+  }
   if (WiFi.status() == WL_CONNECTED) {
     if (!naptStarted) {
       enableNatRouter();
+      startMdns();
     }
     if (!ntpSynced && (millis() - lastNtpAttempt > 15000 || lastNtpAttempt == 0)) {
       lastNtpAttempt = millis();

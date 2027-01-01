@@ -9,6 +9,7 @@
 void setup() {
   loadConfig();
   initPins();
+  initFlashButton();
   setupWifi();
   setupUartBridge();
   setupWebServer();
@@ -17,6 +18,8 @@ void setup() {
 void loop() {
   loopWifiNtp();
   loopUartBridge();
+  loopBuzzer();
+  loopFlashButton();
   loopPrayerNU();
   loopGpioScheduler();
   loopWatchdog();

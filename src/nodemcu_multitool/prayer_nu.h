@@ -3,6 +3,7 @@
 #include <math.h>
 #include <time.h>
 #include "config.h"
+#include "gpio_scheduler.h"
 
 struct PrayerTimes {
   int mins[5];  // Subuh, Dzuhur, Ashar, Maghrib, Isya (menit sejak 00:00)
@@ -12,6 +13,7 @@ struct PrayerTimes {
 static PrayerTimes ptCache = {{270, 725, 920, 1085, 1155}, -1};
 static const char* PRAYER_NAMES[5] = {"subuh", "dzuhur", "ashar", "maghrib", "isya"};
 static unsigned long lastPrayerTick = 0;
+static int lastPrayerTrigKey[NUM_CTRL_PINS] = {-1, -1, -1, -1};
 
 inline double deg2rad(double d) { return d * M_PI / 180.0; }
 inline double rad2deg(double r) { return r * 180.0 / M_PI; }
@@ -98,17 +100,31 @@ inline void loopPrayerNU() {
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     if (strcmp(cfg.pins[i].mode, "sholat") != 0) continue;
     bool shouldOn = false;
+    int activeKey = -1;
     for (int p = 0; p < 5; p++) {
       int startM = (ptCache.mins[p] + cfg.pins[i].offsetMin + 1440) % 1440;
       int endM = (startM + cfg.pins[i].durationMin) % 1440;
-      if (startM <= endM) {
-        if (curMin >= startM && curMin < endM) shouldOn = true;
-      } else {
-        if (curMin >= startM || curMin < endM) shouldOn = true;
+      bool inWin = (startM <= endM)
+        ? (curMin >= startM && curMin < endM)
+        : (curMin >= startM || curMin < endM);
+      if (inWin) {
+        shouldOn = true;
+        activeKey = t->tm_yday * 10 + p;
+        break;
       }
     }
-    if (cfg.pins[i].state != shouldOn) {
-      setPinState(i, shouldOn);
+    if (shouldOn) {
+      if (!cfg.pins[i].state) {
+        if (cfg.pins[i].autoOffSec > 0 && lastPrayerTrigKey[i] == activeKey) continue;
+        lastPrayerTrigKey[i] = activeKey;
+        setPinState(i, true);
+        if (cfg.bzCntSholat > 0) startBuzzer(cfg.bzCntSholat);
+      }
+    } else {
+      lastPrayerTrigKey[i] = -1;
+      if (cfg.pins[i].state) {
+        setPinState(i, false);
+      }
     }
   }
 }

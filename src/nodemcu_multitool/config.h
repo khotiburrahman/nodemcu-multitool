@@ -18,11 +18,13 @@ static const char* CTRL_NAME[NUM_CTRL_PINS] = {"D1", "D2", "D5", "D6"};
 struct PinConfig {
   bool state;
   bool activeLow;
-  char mode[12];    // "manual", "sholat", "jadwal", "watchdog"
+  char mode[12];      // "manual", "sholat", "jadwal", "watchdog"
   int16_t offsetMin;
   uint16_t durationMin;
-  char onTime[6];   // "HH:MM"
-  char offTime[6];  // "HH:MM"
+  char onTime[6];     // "HH:MM"
+  char offTime[6];    // "HH:MM"
+  uint16_t autoOffSec; // 0 = nonaktif
+  uint8_t daysMask;   // bit0=Min .. bit6=Sab (tm_wday), default 0x7F
 };
 
 struct AppConfig {
@@ -41,12 +43,30 @@ struct AppConfig {
   uint16_t wdIntervalSec;
   uint8_t wdMaxFail;
   uint16_t wdResetSec;
+  // Buzzer
+  char bzPin[4];        // "", "D1", "D2", "D5", "D6"
+  bool bzPassive;       // false=aktif (HIGH/LOW), true=pasif (tone)
+  uint16_t bzFreq;      // Hz (untuk pasif)
+  uint16_t bzOnMs;      // durasi bunyi (ms)
+  uint16_t bzOffMs;     // jeda antar bunyi (ms)
+  uint8_t bzCntSholat;  // jumlah bip saat waktu sholat
+  uint8_t bzCntJadwal;  // jumlah bip saat jadwal aktif
+  uint8_t bzCntOther;   // jumlah bip pemicu lain / tes
+  // Tombol FLASH (GPIO0)
+  char btnAction[12];   // "mute", "toggle_D1".."toggle_D6", "none"
+  // mDNS
+  char mdnsName[32];    // default "nodemcu"
+  // Auto-hapus log OTA
+  uint16_t otaMaxDays;    // 0 = nonaktif
+  uint16_t otaMaxEntries; // 0 = nonaktif
   PinConfig pins[NUM_CTRL_PINS];
 };
 
 AppConfig cfg;
+static unsigned long pinOnMs[NUM_CTRL_PINS] = {0, 0, 0, 0};
 
 inline int pinIndexByName(const char* name) {
+  if (!name || !name[0]) return -1;
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     if (strcmp(CTRL_NAME[i], name) == 0) return i;
   }
@@ -55,7 +75,13 @@ inline int pinIndexByName(const char* name) {
 
 inline void setPinState(int idx, bool on) {
   if (idx < 0 || idx >= NUM_CTRL_PINS) return;
+  bool prev = cfg.pins[idx].state;
   cfg.pins[idx].state = on;
+  if (on && !prev) {
+    pinOnMs[idx] = millis();
+  } else if (!on) {
+    pinOnMs[idx] = 0;
+  }
   bool level = cfg.pins[idx].activeLow ? !on : on;
   digitalWrite(CTRL_GPIO[idx], level ? HIGH : LOW);
 }
@@ -74,6 +100,21 @@ inline void initDefaultConfig() {
   cfg.wdIntervalSec = 60;
   cfg.wdMaxFail = 3;
   cfg.wdResetSec = 5;
+
+  strlcpy(cfg.bzPin, "", sizeof(cfg.bzPin));
+  cfg.bzPassive = false;
+  cfg.bzFreq = 2000;
+  cfg.bzOnMs = 150;
+  cfg.bzOffMs = 150;
+  cfg.bzCntSholat = 3;
+  cfg.bzCntJadwal = 2;
+  cfg.bzCntOther = 1;
+
+  strlcpy(cfg.btnAction, "mute", sizeof(cfg.btnAction));
+  strlcpy(cfg.mdnsName, "nodemcu", sizeof(cfg.mdnsName));
+  cfg.otaMaxDays = 30;
+  cfg.otaMaxEntries = 20;
+
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     cfg.pins[i].state = false;
     cfg.pins[i].activeLow = false;
@@ -82,6 +123,8 @@ inline void initDefaultConfig() {
     cfg.pins[i].durationMin = 15;
     strlcpy(cfg.pins[i].onTime, "06:00", sizeof(cfg.pins[i].onTime));
     strlcpy(cfg.pins[i].offTime, "18:00", sizeof(cfg.pins[i].offTime));
+    cfg.pins[i].autoOffSec = 0;
+    cfg.pins[i].daysMask = 0x7F; // Semua hari aktif
   }
 }
 
@@ -159,6 +202,18 @@ inline String configToJson(bool includePass = true) {
   j += "\"wdInt\":" + String(cfg.wdIntervalSec) + ",";
   j += "\"wdMax\":" + String(cfg.wdMaxFail) + ",";
   j += "\"wdRst\":" + String(cfg.wdResetSec) + ",";
+  j += "\"bzPin\":\"" + jsonEscape(cfg.bzPin) + "\",";
+  j += "\"bzPas\":" + String(cfg.bzPassive ? "true" : "false") + ",";
+  j += "\"bzFreq\":" + String(cfg.bzFreq) + ",";
+  j += "\"bzOn\":" + String(cfg.bzOnMs) + ",";
+  j += "\"bzOff\":" + String(cfg.bzOffMs) + ",";
+  j += "\"bzSh\":" + String(cfg.bzCntSholat) + ",";
+  j += "\"bzJd\":" + String(cfg.bzCntJadwal) + ",";
+  j += "\"bzOt\":" + String(cfg.bzCntOther) + ",";
+  j += "\"btnAct\":\"" + jsonEscape(cfg.btnAction) + "\",";
+  j += "\"mdns\":\"" + jsonEscape(cfg.mdnsName) + "\",";
+  j += "\"otaDays\":" + String(cfg.otaMaxDays) + ",";
+  j += "\"otaMax\":" + String(cfg.otaMaxEntries) + ",";
   j += "\"pins\":{";
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     if (i) j += ",";
@@ -169,7 +224,9 @@ inline String configToJson(bool includePass = true) {
     j += "\"off\":" + String(cfg.pins[i].offsetMin) + ",";
     j += "\"dur\":" + String(cfg.pins[i].durationMin) + ",";
     j += "\"onT\":\"" + jsonEscape(cfg.pins[i].onTime) + "\",";
-    j += "\"offT\":\"" + jsonEscape(cfg.pins[i].offTime) + "\"}";
+    j += "\"offT\":\"" + jsonEscape(cfg.pins[i].offTime) + "\",";
+    j += "\"aOff\":" + String(cfg.pins[i].autoOffSec) + ",";
+    j += "\"days\":" + String(cfg.pins[i].daysMask) + "}";
   }
   j += "}}";
   return j;
@@ -201,6 +258,20 @@ inline void applyConfigJson(const String& j) {
   if (extractJsonNum(j, "wdMax", n)) cfg.wdMaxFail = (uint8_t)n;
   if (extractJsonNum(j, "wdRst", n)) cfg.wdResetSec = (uint16_t)n;
 
+  extractJsonStr(j, "bzPin", cfg.bzPin, sizeof(cfg.bzPin));
+  if (extractJsonBool(j, "bzPas", b)) cfg.bzPassive = b;
+  if (extractJsonNum(j, "bzFreq", n)) cfg.bzFreq = (uint16_t)constrain((int)n, 100, 10000);
+  if (extractJsonNum(j, "bzOn", n)) cfg.bzOnMs = (uint16_t)constrain((int)n, 20, 5000);
+  if (extractJsonNum(j, "bzOff", n)) cfg.bzOffMs = (uint16_t)constrain((int)n, 20, 5000);
+  if (extractJsonNum(j, "bzSh", n)) cfg.bzCntSholat = (uint8_t)constrain((int)n, 0, 20);
+  if (extractJsonNum(j, "bzJd", n)) cfg.bzCntJadwal = (uint8_t)constrain((int)n, 0, 20);
+  if (extractJsonNum(j, "bzOt", n)) cfg.bzCntOther = (uint8_t)constrain((int)n, 0, 20);
+
+  extractJsonStr(j, "btnAct", cfg.btnAction, sizeof(cfg.btnAction));
+  extractJsonStr(j, "mdns", cfg.mdnsName, sizeof(cfg.mdnsName));
+  if (extractJsonNum(j, "otaDays", n)) cfg.otaMaxDays = (uint16_t)max(0, (int)n);
+  if (extractJsonNum(j, "otaMax", n)) cfg.otaMaxEntries = (uint16_t)max(0, (int)n);
+
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     String key = String("\"") + CTRL_NAME[i] + "\":{";
     int p = j.indexOf(key);
@@ -215,6 +286,8 @@ inline void applyConfigJson(const String& j) {
         if (extractJsonBool(sub, "alow", b)) cfg.pins[i].activeLow = b;
         extractJsonStr(sub, "onT", cfg.pins[i].onTime, sizeof(cfg.pins[i].onTime));
         extractJsonStr(sub, "offT", cfg.pins[i].offTime, sizeof(cfg.pins[i].offTime));
+        if (extractJsonNum(sub, "aOff", n)) cfg.pins[i].autoOffSec = (uint16_t)max(0, (int)n);
+        if (extractJsonNum(sub, "days", n)) cfg.pins[i].daysMask = (uint8_t)((int)n & 0x7F);
       }
     }
   }

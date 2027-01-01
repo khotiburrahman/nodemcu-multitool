@@ -42,6 +42,8 @@ main{max-width:760px;margin:0 auto;padding:12px}
 .row-sb{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:480px){.grid2{grid-template-columns:1fr}}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(max-width:480px){.grid3{grid-template-columns:1fr}}
 label{display:block;font-size:11px;color:var(--mut);margin-bottom:3px}
 input,select{width:100%;background:#0b1220;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:13px;outline:none}
 input:focus,select:focus{border-color:var(--acc)}
@@ -59,11 +61,17 @@ input:focus,select:focus{border-color:var(--acc)}
 .sw input:checked+.sl:before{transform:translateX(20px)}
 details{margin-top:8px;border-top:1px solid rgba(51,65,85,.7);padding-top:8px}
 summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-weight:600}
+.days{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.day-c{display:inline-flex;align-items:center;gap:3px;font-size:11px;background:#0b1220;border:1px solid var(--bd);border-radius:6px;padding:3px 6px;cursor:pointer;color:var(--tx)}
+.day-c input{width:auto;margin:0}
 .term-tools{display:grid;grid-template-columns:120px 1fr auto;gap:6px;margin-bottom:8px;align-items:center}
 @media(max-width:480px){.term-tools{grid-template-columns:1fr 1fr}.term-tools .flt{grid-column:span 2}}
 .term-box{background:#05080f;border:1px solid var(--bd);border-radius:10px;height:330px;overflow-y:auto;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#cbd5e1;white-space:pre-wrap;word-break:break-word}
 .term-box .tx{color:#5eead4}
 .term-send{display:grid;grid-template-columns:1fr 84px auto;gap:6px;margin-top:8px}
+.log-box{background:#05080f;border:1px solid var(--bd);border-radius:10px;max-height:200px;overflow-y:auto;padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.5;color:#cbd5e1}
+.log-ok{color:#86efac}
+.log-err{color:#fca5a5}
 .prog{height:10px;background:#0b1220;border:1px solid var(--bd);border-radius:99px;overflow:hidden;margin-top:8px;display:none}
 .prog div{height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .15s}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;border:1px solid var(--acc);padding:8px 14px;border-radius:99px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:50}
@@ -84,6 +92,7 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
   <div class="hd-sub">
     <span class="badge ok" id="st-wifi">AP/STA: -</span>
     <span class="badge" id="st-ip">IP: 192.168.4.1</span>
+    <span class="badge" id="st-mdns">nodemcu.local</span>
     <span class="badge" id="st-ntp">NTP: Belum Sync</span>
   </div>
 </header>
@@ -124,6 +133,45 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
         <span class="sub">D1, D2, D5, D6</span>
       </div>
       <div class="pin-grid" id="pin-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t">Buzzer &amp; Pola Bip</div>
+        <span class="sub">Aktif / Pasif</span>
+      </div>
+      <div class="grid2">
+        <div><label>Pin Buzzer</label>
+          <select id="bz-pin">
+            <option value="">Nonaktif</option>
+            <option value="D1">D1 (GPIO5)</option>
+            <option value="D2">D2 (GPIO4)</option>
+            <option value="D5">D5 (GPIO14)</option>
+            <option value="D6">D6 (GPIO12)</option>
+          </select>
+        </div>
+        <div><label>Tipe Buzzer</label>
+          <select id="bz-pas">
+            <option value="0">Aktif (HIGH/LOW putus-putus)</option>
+            <option value="1">Pasif (Tone / Frekuensi)</option>
+          </select>
+        </div>
+        <div><label>Frekuensi Tone (Hz, pasif)</label><input id="bz-freq" type="number" min="100" max="10000" value="2000"></div>
+        <div class="grid2">
+          <div><label>Durasi ON (ms)</label><input id="bz-on" type="number" min="20" max="5000" value="150"></div>
+          <div><label>Jeda OFF (ms)</label><input id="bz-off" type="number" min="20" max="5000" value="150"></div>
+        </div>
+      </div>
+      <div class="grid3" style="margin-top:8px">
+        <div><label>Jumlah Bip Sholat</label><input id="bz-sh" type="number" min="0" max="20" value="3"></div>
+        <div><label>Jumlah Bip Jadwal</label><input id="bz-jd" type="number" min="0" max="20" value="2"></div>
+        <div><label>Jumlah Bip Lain/Tes</label><input id="bz-ot" type="number" min="0" max="20" value="1"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" onclick="saveBuzzer()">Simpan Buzzer</button>
+        <button class="btn blue" onclick="testBuzzer(false)">Tes Bunyi</button>
+        <button class="btn sec" onclick="testBuzzer(true)">Stop</button>
+      </div>
     </div>
   </section>
 
@@ -218,15 +266,26 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
     </div>
 
     <div class="card">
-      <div class="card-t" style="margin-bottom:8px">Waktu NTP &amp; Lokasi Sholat NU</div>
+      <div class="card-t" style="margin-bottom:8px">Waktu NTP, Lokasi Sholat, mDNS &amp; Tombol FLASH</div>
       <div class="grid2">
         <div><label>Server NTP Lokal (OpenWrt)</label><input id="ntp-srv" placeholder="192.168.1.1"></div>
         <div><label>Zona Waktu (UTC Offset)</label><input id="ntp-tz" type="number" value="7"></div>
         <div><label>Lintang (Latitude)</label><input id="geo-lat" step="0.0001" placeholder="0.5071"></div>
         <div><label>Bujur (Longitude)</label><input id="geo-lon" step="0.0001" placeholder="101.4478"></div>
+        <div><label>Nama mDNS (tanpa .local)</label><input id="sys-mdns" placeholder="nodemcu"></div>
+        <div><label>Fungsi Tombol FLASH (GPIO0)</label>
+          <select id="btn-act">
+            <option value="mute">Mute / Hentikan Buzzer</option>
+            <option value="toggle_D1">Toggle Pin D1</option>
+            <option value="toggle_D2">Toggle Pin D2</option>
+            <option value="toggle_D5">Toggle Pin D5</option>
+            <option value="toggle_D6">Toggle Pin D6</option>
+            <option value="none">Nonaktif</option>
+          </select>
+        </div>
       </div>
       <div class="row" style="margin-top:10px">
-        <button class="btn" onclick="saveSys()">Simpan Waktu &amp; Lokasi</button>
+        <button class="btn" onclick="saveSys()">Simpan Pengaturan</button>
         <button class="btn blue" onclick="syncNtp()">Sync NTP Sekarang</button>
       </div>
     </div>
@@ -244,6 +303,22 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
       </div>
       <div class="prog" id="ota-prog"><div id="ota-bar"></div></div>
     </div>
+
+    <div class="card">
+      <div class="card-h">
+        <div class="card-t">Riwayat Log Update OTA</div>
+        <div class="row">
+          <button class="btn sec sm" onclick="loadOtaLog()">Muat Ulang</button>
+          <button class="btn red sm" onclick="clearOtaLog()">Hapus Log</button>
+        </div>
+      </div>
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label>Auto-Hapus Umur (hari, 0=mati)</label><input id="ota-days" type="number" min="0" value="30"></div>
+        <div><label>Batas Jumlah Entri (0=mati)</label><input id="ota-max" type="number" min="0" value="20"></div>
+      </div>
+      <button class="btn sec sm" style="margin-bottom:8px" onclick="saveOtaLogCfg()">Simpan Aturan Auto-Hapus</button>
+      <div class="log-box" id="ota-log">Memuat log...</div>
+    </div>
   </section>
 </main>
 
@@ -252,19 +327,29 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
 <script>
 const $=id=>document.getElementById(id);
 const PINS=['D1','D2','D5','D6'];
+const DAY_LBL=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
 let logBuf=[],paused=false,nextEpoch=0,pinCfg={};
-PINS.forEach(p=>pinCfg[p]={on:false,alow:false,mode:'manual',off:-10,dur:15,onT:'06:00',offT:'18:00'});
+PINS.forEach(p=>pinCfg[p]={on:false,alow:false,mode:'manual',off:-10,dur:15,onT:'06:00',offT:'18:00',aOff:0,days:127});
 
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,.tab').forEach(e=>e.classList.remove('active'));
   b.classList.add('active');$(b.dataset.tab).classList.add('active');
+  if(b.dataset.tab==='t-sys')loadOtaLog();
 });
+
+function toggleDay(p,d,chk){
+  let m=pinCfg[p].days??127;
+  if(chk)m|=(1<<d);else m&=~(1<<d);
+  pinCfg[p].days=m;
+}
 
 function renderPins(){
   $('pin-grid').innerHTML=PINS.map(p=>{
-    const c=pinCfg[p]||{on:false,alow:false,mode:'manual',off:-10,dur:15,onT:'06:00',offT:'18:00'};
+    const c=pinCfg[p]||{on:false,alow:false,mode:'manual',off:-10,dur:15,onT:'06:00',offT:'18:00',aOff:0,days:127};
+    const mask=c.days??127;
+    const dayHtml=DAY_LBL.map((lbl,i)=>`<label class="day-c"><input type="checkbox" ${(mask&(1<<i))?'checked':''} onchange="toggleDay('${p}',${i},this.checked)">${lbl}</label>`).join('');
     return `<div class="pin-card">
       <div class="row-sb">
         <strong>Pin ${p}</strong>
@@ -279,12 +364,20 @@ function renderPins(){
         </select>
       </div>
       <details>
-        <summary>Pengaturan Timer &amp; Relay</summary>
+        <summary>Pengaturan Timer, Hari &amp; Relay</summary>
         <div class="grid2" style="margin-top:6px">
           <div><label>Offset Sholat (mnt)</label><input type="number" value="${c.off}" onchange="pinCfg['${p}'].off=+this.value"></div>
           <div><label>Durasi Sholat (mnt)</label><input type="number" min="1" value="${c.dur}" onchange="pinCfg['${p}'].dur=+this.value"></div>
           <div><label>Jam ON (Mode Jadwal)</label><input type="time" value="${c.onT||'06:00'}" onchange="pinCfg['${p}'].onT=this.value"></div>
           <div><label>Jam OFF (Mode Jadwal)</label><input type="time" value="${c.offT||'18:00'}" onchange="pinCfg['${p}'].offT=this.value"></div>
+        </div>
+        <div style="margin-top:6px">
+          <label>Auto-Off (detik, 0=nonaktif)</label>
+          <input type="number" min="0" value="${c.aOff||0}" onchange="pinCfg['${p}'].aOff=+this.value">
+        </div>
+        <div style="margin-top:6px">
+          <label>Hari Aktif (Mode Jadwal)</label>
+          <div class="days">${dayHtml}</div>
         </div>
         <label class="row" style="margin-top:6px;cursor:pointer;display:inline-flex">
           <input type="checkbox" ${c.alow?'checked':''} onchange="pinCfg['${p}'].alow=this.checked" style="width:auto"> Active-LOW (relay aktif saat LOW)
@@ -304,6 +397,7 @@ async function loadState(){
   const d=await api('/api/state');
   if(!d)return;
   if(d.ip){$('st-ip').textContent='IP: '+d.ip;$('tcp-info').textContent=d.ip+':2323'}
+  if(d.mdns){$('st-mdns').textContent=d.mdns+'.local'}
   if(d.wifi){$('st-wifi').textContent=d.wifi;$('st-wifi').className='badge '+(d.staOk?'ok':'warn')}
   if(d.ntpSync!==undefined){$('st-ntp').textContent=d.ntpSync?'NTP: OK':'NTP: Lokal'}
   if(d.date)$('p-date').textContent=d.date;
@@ -316,6 +410,11 @@ async function loadState(){
     nextEpoch=d.nextSec||0;
   }
   if(d.pins){pinCfg=d.pins;renderPins()}
+  if(d.bz){
+    $('bz-pin').value=d.bz.pin||'';$('bz-pas').value=d.bz.pas?'1':'0';
+    $('bz-freq').value=d.bz.freq||2000;$('bz-on').value=d.bz.on||150;$('bz-off').value=d.bz.off||150;
+    $('bz-sh').value=d.bz.sh??3;$('bz-jd').value=d.bz.jd??2;$('bz-ot').value=d.bz.ot??1;
+  }
   if(d.baud)$('u-baud').value=d.baud;
   if(d.wd){
     $('wd-en').checked=!!d.wd.en;$('wd-ip').value=d.wd.ip||'';
@@ -328,11 +427,26 @@ async function loadState(){
     $('sta-s').value=d.sys.staS||'';$('ap-s').value=d.sys.apS||'NodeMCU-Tool';
     $('ntp-srv').value=d.sys.ntp||'';$('ntp-tz').value=d.sys.tz??7;
     $('geo-lat').value=d.sys.lat||'';$('geo-lon').value=d.sys.lon||'';
+    $('sys-mdns').value=d.sys.mdns||'nodemcu';
+    $('btn-act').value=d.sys.btnAct||'mute';
+    $('ota-days').value=d.sys.otaDays??30;
+    $('ota-max').value=d.sys.otaMax??20;
   }
 }
 
 function togglePin(p,v){pinCfg[p].on=v;api('/api/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p,on:v})}).then(()=>toast(p+' '+(v?'ON':'OFF')))}
 function savePin(p){api('/api/pin/cfg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p,...pinCfg[p]})}).then(()=>toast('Timer '+p+' disimpan'))}
+function saveBuzzer(){
+  api('/api/buzzer/cfg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    pin:$('bz-pin').value,pas:$('bz-pas').value==='1',freq:+$('bz-freq').value,
+    on:+$('bz-on').value,off:+$('bz-off').value,
+    sh:+$('bz-sh').value,jd:+$('bz-jd').value,ot:+$('bz-ot').value
+  })}).then(()=>toast('Buzzer disimpan'));
+}
+function testBuzzer(stop){
+  api('/api/buzzer/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stop:!!stop,cnt:+$('bz-ot').value||1})})
+    .then(()=>toast(stop?'Buzzer dihentikan':'Tes bunyi dikirim'));
+}
 function setBaud(){api('/api/uart/baud?v='+$('u-baud').value).then(()=>toast('Baudrate: '+$('u-baud').value))}
 function togglePause(){paused=!paused;$('btn-pause').textContent=paused?'Resume':'Pause';$('uart-st').textContent=paused?'Paused':'Aktif';$('uart-st').className='badge '+(paused?'warn':'ok')}
 function clearTerm(){logBuf=[];$('term-box').textContent=''}
@@ -363,11 +477,37 @@ async function pollUart(){
 function saveWd(){api('/api/wd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({en:$('wd-en').checked,ip:$('wd-ip').value,pin:$('wd-pin').value,int:+$('wd-int').value,max:+$('wd-max').value,rst:+$('wd-rst').value})}).then(()=>toast('Watchdog disimpan'))}
 function rebootTarget(){if(confirm('Putus & nyalakan ulang daya target?'))api('/api/wd/reboot',{method:'POST'}).then(()=>toast('Reboot dikirim'))}
 function saveWifi(){api('/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({staS:$('sta-s').value,staP:$('sta-p').value,apS:$('ap-s').value,apP:$('ap-p').value})}).then(()=>toast('Wi-Fi disimpan, restart...'))}
-function saveSys(){api('/api/sys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ntp:$('ntp-srv').value,tz:+$('ntp-tz').value,lat:+$('geo-lat').value,lon:+$('geo-lon').value})}).then(()=>toast('Waktu & lokasi disimpan'))}
+function saveSys(){
+  api('/api/sys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    ntp:$('ntp-srv').value,tz:+$('ntp-tz').value,lat:+$('geo-lat').value,lon:+$('geo-lon').value,
+    mdns:$('sys-mdns').value.trim()||'nodemcu',btnAct:$('btn-act').value
+  })}).then(()=>{toast('Pengaturan disimpan');loadState()});
+}
 function syncNtp(){toast('Menyinkronkan NTP...');api('/api/ntp/sync',{method:'POST'}).then(()=>{toast('NTP tersinkron');loadState()})}
+async function loadOtaLog(){
+  const box=$('ota-log');
+  try{
+    const r=await fetch('/api/ota/log');
+    const t=(await r.text()).trim();
+    if(!t){box.textContent='Belum ada riwayat update OTA.';return}
+    box.innerHTML=t.split('\n').reverse().map(ln=>{
+      const p=ln.split('|');
+      if(p.length<4)return esc(ln);
+      const cls=p[2]==='OK'?'log-ok':'log-err';
+      return `<div><span class="sub">[${esc(p[1])}]</span> <strong class="${cls}">${esc(p[2])}</strong> — ${esc(p.slice(3).join('|'))}</div>`;
+    }).join('');
+  }catch(e){box.textContent='Gagal memuat log.'}
+}
+function saveOtaLogCfg(){
+  api('/api/ota/log/cfg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({otaDays:+$('ota-days').value,otaMax:+$('ota-max').value})})
+    .then(()=>{toast('Aturan auto-hapus disimpan');loadOtaLog()});
+}
+function clearOtaLog(){
+  if(confirm('Hapus seluruh riwayat log OTA?'))api('/api/ota/log/clear',{method:'POST'}).then(()=>{toast('Log OTA dihapus');loadOtaLog()});
+}
 function restoreCfg(f){
   if(!f)return;const r=new FileReader();
-  r.onload=()=>api('/api/backup',{method:'POST',headers:{'Content-Type':'application/json'},body:r.result}).then(()=>toast('Config dipulihkan'));
+  r.onload=()=>api('/api/backup',{method:'POST',headers:{'Content-Type':'application/json'},body:r.result}).then(()=>{toast('Config dipulihkan');loadState()});
   r.readAsText(f);
 }
 function uploadOta(){
@@ -376,7 +516,7 @@ function uploadOta(){
   const x=new XMLHttpRequest();x.open('POST','/update');
   $('ota-prog').style.display='block';
   x.upload.onprogress=e=>{if(e.lengthComputable)$('ota-bar').style.width=(e.loaded/e.total*100)+'%'};
-  x.onload=()=>toast(x.status===200?'OTA berhasil! Reboot...':'OTA gagal');
+  x.onload=()=>{toast(x.status===200?'OTA berhasil! Reboot...':'OTA gagal');setTimeout(loadOtaLog,400)};
   x.send(fd);
 }
 

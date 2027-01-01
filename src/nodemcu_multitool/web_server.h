@@ -5,11 +5,98 @@
 #include "config.h"
 #include "wifi_ntp.h"
 #include "prayer_nu.h"
+#include "gpio_scheduler.h"
 #include "watchdog.h"
 #include "uart_bridge.h"
 #include "web_ui.h"
 
+#define OTA_LOG_PATH "/ota_log.txt"
+
 static ESP8266WebServer server(80);
+static String lastOtaErr = "";
+
+// Format baris log: epoch|YYYY-MM-DD HH:MM:SS|STATUS|PESAN
+inline void pruneOtaLog() {
+  if (!LittleFS.exists(OTA_LOG_PATH)) return;
+  File f = LittleFS.open(OTA_LOG_PATH, "r");
+  if (!f) return;
+
+  String lines[64];
+  int cnt = 0;
+  time_t now = time(nullptr);
+  long maxAge = (cfg.otaMaxDays > 0 && now > 1700000000) ? ((long)cfg.otaMaxDays * 86400L) : 0;
+
+  while (f.available()) {
+    String ln = f.readStringUntil('\n');
+    ln.trim();
+    if (!ln.length()) continue;
+    if (maxAge > 0) {
+      int sep = ln.indexOf('|');
+      if (sep > 0) {
+        long ep = ln.substring(0, sep).toInt();
+        if (ep > 1700000000 && (now - ep) > maxAge) continue;
+      }
+    }
+    if (cnt < 64) {
+      lines[cnt++] = ln;
+    } else {
+      for (int i = 1; i < 64; i++) lines[i - 1] = lines[i];
+      lines[63] = ln;
+    }
+  }
+  f.close();
+
+  int start = 0;
+  if (cfg.otaMaxEntries > 0 && cnt > cfg.otaMaxEntries) {
+    start = cnt - cfg.otaMaxEntries;
+  }
+
+  File w = LittleFS.open(OTA_LOG_PATH, "w");
+  if (!w) return;
+  for (int i = start; i < cnt; i++) {
+    w.println(lines[i]);
+  }
+  w.close();
+}
+
+inline void appendOtaLog(bool ok, const String& msg) {
+  time_t now = time(nullptr);
+  char ts[24] = "NTP Belum Sync";
+  if (now > 1700000000) {
+    struct tm* t = localtime(&now);
+    if (t) {
+      snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d",
+               t->tm_year + 1900, t->tm_mon + 1, t->tm_mday,
+               t->tm_hour, t->tm_min, t->tm_sec);
+    }
+  }
+  String clean = msg;
+  clean.replace("\r", " ");
+  clean.replace("\n", " ");
+  clean.replace("|", "/");
+
+  File f = LittleFS.open(OTA_LOG_PATH, "a");
+  if (f) {
+    f.print((long)(now > 1700000000 ? now : 0));
+    f.print('|');
+    f.print(ts);
+    f.print('|');
+    f.print(ok ? "OK" : "GAGAL");
+    f.print('|');
+    f.println(clean.length() ? clean : (ok ? "Update selesai, reboot" : "Error tidak diketahui"));
+    f.close();
+  }
+  pruneOtaLog();
+}
+
+inline String readOtaLogText() {
+  if (!LittleFS.exists(OTA_LOG_PATH)) return "";
+  File f = LittleFS.open(OTA_LOG_PATH, "r");
+  if (!f) return "";
+  String out = f.readString();
+  f.close();
+  return out;
+}
 
 inline String buildStateJson() {
   time_t now = time(nullptr);
@@ -27,6 +114,7 @@ inline String buildStateJson() {
 
   String j = "{";
   j += "\"ip\":\"" + getActiveIp() + "\",";
+  j += "\"mdns\":\"" + jsonEscape(cfg.mdnsName) + "\",";
   j += "\"staOk\":" + String(WiFi.status() == WL_CONNECTED ? "true" : "false") + ",";
   j += "\"wifi\":\"" + String(WiFi.status() == WL_CONNECTED ? ("STA: " + WiFi.SSID()) : "AP Only") + "\",";
   j += "\"ntpSync\":" + String(ntpSynced ? "true" : "false") + ",";
@@ -47,16 +135,30 @@ inline String buildStateJson() {
          ",\"mode\":\"" + cfg.pins[i].mode + "\",\"off\":" + cfg.pins[i].offsetMin +
          ",\"dur\":" + cfg.pins[i].durationMin +
          ",\"onT\":\"" + jsonEscape(cfg.pins[i].onTime) + "\"" +
-         ",\"offT\":\"" + jsonEscape(cfg.pins[i].offTime) + "\"}";
+         ",\"offT\":\"" + jsonEscape(cfg.pins[i].offTime) + "\"" +
+         ",\"aOff\":" + String(cfg.pins[i].autoOffSec) +
+         ",\"days\":" + String(cfg.pins[i].daysMask) + "}";
   }
-  j += "},\"wd\":{\"en\":" + String(cfg.wdEnabled ? "true" : "false") +
+  j += "},\"bz\":{\"pin\":\"" + jsonEscape(cfg.bzPin) +
+       "\",\"pas\":" + String(cfg.bzPassive ? "true" : "false") +
+       ",\"freq\":" + String(cfg.bzFreq) +
+       ",\"on\":" + String(cfg.bzOnMs) +
+       ",\"off\":" + String(cfg.bzOffMs) +
+       ",\"sh\":" + String(cfg.bzCntSholat) +
+       ",\"jd\":" + String(cfg.bzCntJadwal) +
+       ",\"ot\":" + String(cfg.bzCntOther) +
+       "},\"wd\":{\"en\":" + String(cfg.wdEnabled ? "true" : "false") +
        ",\"ip\":\"" + jsonEscape(cfg.wdIp) + "\",\"pin\":\"" + cfg.wdPin +
        "\",\"int\":" + cfg.wdIntervalSec + ",\"max\":" + cfg.wdMaxFail +
        ",\"rst\":" + cfg.wdResetSec +
        ",\"online\":" + (wdOnline ? "true" : "false") + ",\"fail\":" + wdFailCount + "},";
   j += "\"sys\":{\"staS\":\"" + jsonEscape(cfg.staSsid) + "\",\"apS\":\"" + jsonEscape(cfg.apSsid) +
        "\",\"ntp\":\"" + jsonEscape(cfg.ntpServer) + "\",\"tz\":" + cfg.tzOffset +
-       ",\"lat\":" + String(cfg.latitude, 4) + ",\"lon\":" + String(cfg.longitude, 4) + "}";
+       ",\"lat\":" + String(cfg.latitude, 4) + ",\"lon\":" + String(cfg.longitude, 4) +
+       ",\"mdns\":\"" + jsonEscape(cfg.mdnsName) +
+       "\",\"btnAct\":\"" + jsonEscape(cfg.btnAction) +
+       "\",\"otaDays\":" + String(cfg.otaMaxDays) +
+       ",\"otaMax\":" + String(cfg.otaMaxEntries) + "}";
   j += "}";
   return j;
 }
@@ -100,7 +202,40 @@ inline void setupWebServer() {
       }
       extractJsonStr(body, "onT", cfg.pins[idx].onTime, sizeof(cfg.pins[idx].onTime));
       extractJsonStr(body, "offT", cfg.pins[idx].offTime, sizeof(cfg.pins[idx].offTime));
+      if (extractJsonNum(body, "aOff", n)) cfg.pins[idx].autoOffSec = (uint16_t)max(0, (int)n);
+      if (extractJsonNum(body, "days", n)) cfg.pins[idx].daysMask = (uint8_t)((int)n & 0x7F);
       saveConfig();
+    }
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+
+  server.on("/api/buzzer/cfg", HTTP_POST, []() {
+    String body = server.arg("plain");
+    double n;
+    bool b;
+    extractJsonStr(body, "pin", cfg.bzPin, sizeof(cfg.bzPin));
+    if (extractJsonBool(body, "pas", b)) cfg.bzPassive = b;
+    if (extractJsonNum(body, "freq", n)) cfg.bzFreq = (uint16_t)constrain((int)n, 100, 10000);
+    if (extractJsonNum(body, "on", n)) cfg.bzOnMs = (uint16_t)constrain((int)n, 20, 5000);
+    if (extractJsonNum(body, "off", n)) cfg.bzOffMs = (uint16_t)constrain((int)n, 20, 5000);
+    if (extractJsonNum(body, "sh", n)) cfg.bzCntSholat = (uint8_t)constrain((int)n, 0, 20);
+    if (extractJsonNum(body, "jd", n)) cfg.bzCntJadwal = (uint8_t)constrain((int)n, 0, 20);
+    if (extractJsonNum(body, "ot", n)) cfg.bzCntOther = (uint8_t)constrain((int)n, 0, 20);
+    saveConfig();
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+
+  server.on("/api/buzzer/test", HTTP_POST, []() {
+    String body = server.arg("plain");
+    bool stop = false;
+    double n;
+    extractJsonBool(body, "stop", stop);
+    if (stop) {
+      stopBuzzer();
+    } else {
+      uint8_t cnt = cfg.bzCntOther ? cfg.bzCntOther : 1;
+      if (extractJsonNum(body, "cnt", n) && n > 0) cnt = (uint8_t)constrain((int)n, 1, 20);
+      startBuzzer(cnt);
     }
     server.send(200, "application/json", "{\"ok\":true}");
   });
@@ -162,18 +297,43 @@ inline void setupWebServer() {
   server.on("/api/sys", HTTP_POST, []() {
     String body = server.arg("plain");
     double n;
+    char oldMdns[32];
+    strlcpy(oldMdns, cfg.mdnsName, sizeof(oldMdns));
     extractJsonStr(body, "ntp", cfg.ntpServer, sizeof(cfg.ntpServer));
     if (extractJsonNum(body, "tz", n)) cfg.tzOffset = (int8_t)n;
     if (extractJsonNum(body, "lat", n)) cfg.latitude = (float)n;
     if (extractJsonNum(body, "lon", n)) cfg.longitude = (float)n;
+    extractJsonStr(body, "mdns", cfg.mdnsName, sizeof(cfg.mdnsName));
+    extractJsonStr(body, "btnAct", cfg.btnAction, sizeof(cfg.btnAction));
     ptCache.yday = -1;
     saveConfig();
+    if (strcmp(oldMdns, cfg.mdnsName) != 0) startMdns();
     server.send(200, "application/json", "{\"ok\":true}");
   });
 
   server.on("/api/ntp/sync", HTTP_POST, []() {
     bool ok = syncNtpNow();
     server.send(200, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+  });
+
+  server.on("/api/ota/log", HTTP_GET, []() {
+    pruneOtaLog();
+    server.send(200, "text/plain", readOtaLogText());
+  });
+
+  server.on("/api/ota/log/clear", HTTP_POST, []() {
+    if (LittleFS.exists(OTA_LOG_PATH)) LittleFS.remove(OTA_LOG_PATH);
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
+
+  server.on("/api/ota/log/cfg", HTTP_POST, []() {
+    String body = server.arg("plain");
+    double n;
+    if (extractJsonNum(body, "otaDays", n)) cfg.otaMaxDays = (uint16_t)max(0, (int)n);
+    if (extractJsonNum(body, "otaMax", n)) cfg.otaMaxEntries = (uint16_t)max(0, (int)n);
+    saveConfig();
+    pruneOtaLog();
+    server.send(200, "application/json", "{\"ok\":true}");
   });
 
   server.on("/api/backup", HTTP_GET, []() {
@@ -184,6 +344,7 @@ inline void setupWebServer() {
   server.on("/api/backup", HTTP_POST, []() {
     applyConfigJson(server.arg("plain"));
     saveConfig();
+    startMdns();
     server.send(200, "application/json", "{\"ok\":true}");
   });
 
@@ -191,18 +352,32 @@ inline void setupWebServer() {
   server.on("/update", HTTP_POST,
     []() {
       bool ok = !Update.hasError();
-      server.send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");
+      String msg = ok ? "Update berhasil, reboot" : (lastOtaErr.length() ? lastOtaErr : Update.getErrorString());
+      appendOtaLog(ok, msg);
+      server.send(ok ? 200 : 500, "application/json",
+                  ok ? "{\"ok\":true}" : ("{\"ok\":false,\"err\":\"" + jsonEscape(msg.c_str()) + "\"}"));
       if (ok) { delay(500); ESP.restart(); }
     },
     []() {
       HTTPUpload& upload = server.upload();
       if (upload.status == UPLOAD_FILE_START) {
+        lastOtaErr = "";
         uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
-        Update.begin(maxSketchSpace, U_FLASH);
+        if (!Update.begin(maxSketchSpace, U_FLASH)) {
+          lastOtaErr = Update.getErrorString();
+        }
       } else if (upload.status == UPLOAD_FILE_WRITE) {
-        Update.write(upload.buf, upload.currentSize);
+        if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+          lastOtaErr = Update.getErrorString();
+        }
       } else if (upload.status == UPLOAD_FILE_END) {
-        Update.end(true);
+        if (!Update.end(true)) {
+          lastOtaErr = Update.getErrorString();
+        }
+      } else if (upload.status == UPLOAD_FILE_ABORTED) {
+        lastOtaErr = "Upload dibatalkan";
+        Update.end(false);
+        appendOtaLog(false, lastOtaErr);
       }
     }
   );
