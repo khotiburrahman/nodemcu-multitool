@@ -27,7 +27,7 @@ jobs:
       - name: Compile Firmware
         run: |
           arduino-cli compile \
-            --fqbn esp8266:esp8266:nodemcuv2:eesz=4M2M,xtal=80,ip=lm2f \
+            --fqbn esp8266:esp8266:nodemcuv2:eesz=4M2M,xtal=160,ip=hb2f \
             --output-dir build \
             src/nodemcu_multitool
 

@@ -97,7 +97,9 @@ inline void loopPrayerNU() {
   }
 
   int curMin = t->tm_hour * 60 + t->tm_min;
+  int bzIdx = pinIndexByName(cfg.bzPin);
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
+    if (i == bzIdx) continue; // Hindari bentrok dengan pin buzzer
     if (strcmp(cfg.pins[i].mode, "sholat") != 0) continue;
     bool shouldOn = false;
     int activeKey = -1;

@@ -10,6 +10,7 @@
 #define NAPT_PORT 10
 
 static bool ntpSynced = false;
+static bool ntpConfigured = false;
 static bool naptStarted = false;
 static bool mdnsStarted = false;
 static unsigned long lastNtpAttempt = 0;
@@ -26,17 +27,24 @@ inline void startMdns() {
   }
 }
 
+inline void configureNtpAsync() {
+  if (strlen(cfg.ntpServer) == 0) return;
+  configTime(cfg.tzOffset * 3600, 0, cfg.ntpServer, "pool.ntp.org");
+  ntpConfigured = true;
+}
+
 inline bool syncNtpNow() {
   if (strlen(cfg.ntpServer) == 0) return false;
-  configTime(cfg.tzOffset * 3600, 0, cfg.ntpServer, "pool.ntp.org");
+  configureNtpAsync();
   unsigned long start = millis();
-  while (millis() - start < 4000) {
+  while (millis() - start < 2500) {
     time_t now = time(nullptr);
     if (now > 1700000000) {
       ntpSynced = true;
       return true;
     }
-    delay(100);
+    yield();
+    delay(50);
   }
   return false;
 }
@@ -60,6 +68,7 @@ inline void enableNatRouter() {
 inline void setupWifi() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.persistent(false);
+  WiFi.setSleepMode(WIFI_NONE_SLEEP); // Wajib untuk performa repeater stabil
   WiFi.setAutoReconnect(true);
 
   const char* apPass = strlen(cfg.apPass) >= 8 ? cfg.apPass : nullptr;
@@ -86,9 +95,14 @@ inline void loopWifiNtp() {
       enableNatRouter();
       startMdns();
     }
-    if (!ntpSynced && (millis() - lastNtpAttempt > 15000 || lastNtpAttempt == 0)) {
-      lastNtpAttempt = millis();
-      syncNtpNow();
+    if (!ntpSynced) {
+      time_t now = time(nullptr);
+      if (now > 1700000000) {
+        ntpSynced = true;
+      } else if (!ntpConfigured || (millis() - lastNtpAttempt > 30000)) {
+        lastNtpAttempt = millis();
+        configureNtpAsync(); // Non-blocking
+      }
     }
   } else {
     naptStarted = false;

@@ -22,7 +22,12 @@ inline void ringPush(uint8_t b) {
 }
 
 inline String ringDrain() {
+  size_t avail = (ringHead >= ringTail)
+    ? (ringHead - ringTail)
+    : (UART_BUF_SIZE - ringTail + ringHead);
   String out;
+  if (avail == 0) return out;
+  out.reserve(avail + 1); // Hindari realokasi berulang (fragmentasi heap)
   while (ringTail != ringHead) {
     out += uartRing[ringTail];
     ringTail = (ringTail + 1) % UART_BUF_SIZE;

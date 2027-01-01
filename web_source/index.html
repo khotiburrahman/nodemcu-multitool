@@ -7,20 +7,20 @@
 <style>
 :root{--bg:#0f172a;--card:#1e293b;--card2:#263449;--bd:#334155;--tx:#f1f5f9;--mut:#94a3b8;--acc:#14b8a6;--acc2:#0ea5e9;--ok:#22c55e;--err:#ef4444;--warn:#f59e0b}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:14px;line-height:1.4;padding-bottom:24px}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:14px;line-height:1.4;padding-bottom:28px}
 header{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);padding:10px 14px}
 .hd-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .brand{font-weight:700;font-size:15px;color:var(--acc);letter-spacing:.3px}
 .clock{font-family:monospace;font-size:15px;font-weight:700;color:var(--tx)}
-.hd-sub{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--mut)}
-.badge{padding:2px 7px;border-radius:99px;background:var(--card2);border:1px solid var(--bd);color:var(--tx)}
-.badge.ok{border-color:rgba(34,197,94,.4);color:#86efac}
-.badge.warn{border-color:rgba(245,158,11,.4);color:#fde68a}
-.badge.err{border-color:rgba(239,68,68,.4);color:#fca5a5}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 12px 0;max-width:760px;margin:0 auto}
+.hd-sub{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:11px;color:var(--mut)}
+.badge{padding:2px 8px;border-radius:99px;background:var(--card2);border:1px solid var(--bd);color:var(--tx)}
+.badge.ok{border-color:rgba(34,197,94,.45);color:#86efac}
+.badge.warn{border-color:rgba(245,158,11,.45);color:#fde68a}
+.badge.err{border-color:rgba(239,68,68,.45);color:#fca5a5}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 12px 0;max-width:780px;margin:0 auto}
 nav button{background:var(--card);color:var(--mut);border:1px solid var(--bd);border-radius:10px;padding:9px 4px;font-size:12px;font-weight:600;cursor:pointer;transition:.15s}
 nav button.active{background:linear-gradient(135deg,rgba(20,184,166,.22),rgba(14,165,233,.2));color:#fff;border-color:var(--acc)}
-main{max-width:760px;margin:0 auto;padding:12px}
+main{max-width:780px;margin:0 auto;padding:12px}
 .tab{display:none;animation:fade .18s ease}
 .tab.active{display:block}
 @keyframes fade{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
@@ -47,6 +47,8 @@ main{max-width:760px;margin:0 auto;padding:12px}
 label{display:block;font-size:11px;color:var(--mut);margin-bottom:3px}
 input,select{width:100%;background:#0b1220;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:13px;outline:none}
 input:focus,select:focus{border-color:var(--acc)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tx);cursor:pointer;margin:0}
+.chk input{width:auto;margin:0}
 .btn{background:var(--acc);color:#042f2e;border:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
 .btn:active{transform:scale(.97)}
 .btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--bd)}
@@ -59,8 +61,11 @@ input:focus,select:focus{border-color:var(--acc)}
 .sl:before{content:"";position:absolute;height:20px;width:20px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.2s}
 .sw input:checked+.sl{background:var(--acc)}
 .sw input:checked+.sl:before{transform:translateX(20px)}
-details{margin-top:8px;border-top:1px solid rgba(51,65,85,.7);padding-top:8px}
-summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-weight:600}
+details.fold{border-top:1px solid rgba(51,65,85,.7);padding-top:8px;margin-top:8px}
+details.fold>summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-weight:600;list-style:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary:before{content:"▸ ";color:var(--mut)}
+details.fold[open]>summary:before{content:"▾ ";color:var(--acc)}
 .days{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .day-c{display:inline-flex;align-items:center;gap:3px;font-size:11px;background:#0b1220;border:1px solid var(--bd);border-radius:6px;padding:3px 6px;cursor:pointer;color:var(--tx)}
 .day-c input{width:auto;margin:0}
@@ -68,7 +73,7 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
 @media(max-width:480px){.term-tools{grid-template-columns:1fr 1fr}.term-tools .flt{grid-column:span 2}}
 .term-box{background:#05080f;border:1px solid var(--bd);border-radius:10px;height:330px;overflow-y:auto;padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;color:#cbd5e1;white-space:pre-wrap;word-break:break-word}
 .term-box .tx{color:#5eead4}
-.term-send{display:grid;grid-template-columns:1fr 84px auto;gap:6px;margin-top:8px}
+.term-send{display:grid;grid-template-columns:1fr 88px auto;gap:6px;margin-top:8px}
 .log-box{background:#05080f;border:1px solid var(--bd);border-radius:10px;max-height:200px;overflow-y:auto;padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.5;color:#cbd5e1}
 .log-ok{color:#86efac}
 .log-err{color:#fca5a5}
@@ -98,14 +103,15 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
 </header>
 
 <nav>
-  <button class="active" data-tab="t-sholat">Sholat &amp; Pin</button>
-  <button data-tab="t-uart">UART Serial</button>
+  <button class="active" data-tab="t-home">Beranda</button>
+  <button data-tab="t-uart">UART</button>
   <button data-tab="t-wd">Watchdog</button>
   <button data-tab="t-sys">Sistem</button>
 </nav>
 
 <main>
-  <section id="t-sholat" class="tab active">
+  <!-- TAB 1: BERANDA (SHOLAT, PIN, BUZZER) -->
+  <section id="t-home" class="tab active">
     <div class="card">
       <div class="card-h">
         <div>
@@ -136,45 +142,51 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
     </div>
 
     <div class="card">
-      <div class="card-h">
-        <div class="card-t">Buzzer &amp; Pola Bip</div>
-        <span class="sub">Aktif / Pasif</span>
-      </div>
-      <div class="grid2">
-        <div><label>Pin Buzzer</label>
-          <select id="bz-pin">
-            <option value="">Nonaktif</option>
-            <option value="D1">D1 (GPIO5)</option>
-            <option value="D2">D2 (GPIO4)</option>
-            <option value="D5">D5 (GPIO14)</option>
-            <option value="D6">D6 (GPIO12)</option>
-          </select>
+      <div class="card-h" style="margin-bottom:0">
+        <div>
+          <div class="card-t">Buzzer &amp; Pola Bip</div>
+          <div class="sub" id="bz-sum">Status: Nonaktif</div>
         </div>
-        <div><label>Tipe Buzzer</label>
-          <select id="bz-pas">
-            <option value="0">Aktif (HIGH/LOW putus-putus)</option>
-            <option value="1">Pasif (Tone / Frekuensi)</option>
-          </select>
-        </div>
-        <div><label>Frekuensi Tone (Hz, pasif)</label><input id="bz-freq" type="number" min="100" max="10000" value="2000"></div>
-        <div class="grid2">
-          <div><label>Durasi ON (ms)</label><input id="bz-on" type="number" min="20" max="5000" value="150"></div>
-          <div><label>Jeda OFF (ms)</label><input id="bz-off" type="number" min="20" max="5000" value="150"></div>
+        <div class="row">
+          <button class="btn blue sm" onclick="testBuzzer(false)">Tes</button>
+          <button class="btn sec sm" onclick="testBuzzer(true)">Stop</button>
         </div>
       </div>
-      <div class="grid3" style="margin-top:8px">
-        <div><label>Jumlah Bip Sholat</label><input id="bz-sh" type="number" min="0" max="20" value="3"></div>
-        <div><label>Jumlah Bip Jadwal</label><input id="bz-jd" type="number" min="0" max="20" value="2"></div>
-        <div><label>Jumlah Bip Lain/Tes</label><input id="bz-ot" type="number" min="0" max="20" value="1"></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn" onclick="saveBuzzer()">Simpan Buzzer</button>
-        <button class="btn blue" onclick="testBuzzer(false)">Tes Bunyi</button>
-        <button class="btn sec" onclick="testBuzzer(true)">Stop</button>
-      </div>
+      <details class="fold">
+        <summary>Atur Pin, Tipe &amp; Pola Bip</summary>
+        <div class="grid2" style="margin-top:8px">
+          <div><label>Pin Buzzer</label>
+            <select id="bz-pin">
+              <option value="">Nonaktif</option>
+              <option value="D1">D1 (GPIO5)</option>
+              <option value="D2">D2 (GPIO4)</option>
+              <option value="D5">D5 (GPIO14)</option>
+              <option value="D6">D6 (GPIO12)</option>
+            </select>
+          </div>
+          <div><label>Tipe Buzzer</label>
+            <select id="bz-pas">
+              <option value="0">Aktif (HIGH/LOW putus-putus)</option>
+              <option value="1">Pasif (Tone / Frekuensi)</option>
+            </select>
+          </div>
+          <div><label>Frekuensi Tone (Hz, pasif)</label><input id="bz-freq" type="number" min="100" max="10000" value="2000"></div>
+          <div class="grid2">
+            <div><label>ON (ms)</label><input id="bz-on" type="number" min="20" max="5000" value="150"></div>
+            <div><label>OFF (ms)</label><input id="bz-off" type="number" min="20" max="5000" value="150"></div>
+          </div>
+        </div>
+        <div class="grid3" style="margin-top:8px">
+          <div><label>Bip Sholat</label><input id="bz-sh" type="number" min="0" max="20" value="3"></div>
+          <div><label>Bip Jadwal</label><input id="bz-jd" type="number" min="0" max="20" value="2"></div>
+          <div><label>Bip Lain/Tes</label><input id="bz-ot" type="number" min="0" max="20" value="1"></div>
+        </div>
+        <button class="btn" style="margin-top:10px" onclick="saveBuzzer()">Simpan Buzzer</button>
+      </details>
     </div>
   </section>
 
+  <!-- TAB 2: UART SERIAL -->
   <section id="t-uart" class="tab">
     <div class="card">
       <div class="card-h">
@@ -200,9 +212,9 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
           <button class="btn sec sm" onclick="clearTerm()">Clear</button>
         </div>
       </div>
-      <label class="row" style="margin-bottom:6px;cursor:pointer;display:inline-flex">
-        <input type="checkbox" id="u-scroll" checked style="width:auto"> Auto-scroll log terbaru
-      </label>
+      <div style="margin-bottom:6px">
+        <label class="chk"><input type="checkbox" id="u-scroll" checked> Auto-scroll log terbaru</label>
+      </div>
       <div class="term-box" id="term-box"></div>
       <div class="term-send">
         <input id="u-in" placeholder="Ketik perintah (mis. ls, reboot, u-boot)..." onkeydown="if(event.key==='Enter')sendUart()">
@@ -216,10 +228,14 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
     </div>
   </section>
 
+  <!-- TAB 3: WATCHDOG -->
   <section id="t-wd" class="tab">
     <div class="card">
       <div class="card-h">
-        <div class="card-t">Watchdog &amp; Auto-Reboot</div>
+        <div>
+          <div class="card-t">Watchdog &amp; Auto-Reboot</div>
+          <div class="sub">TCP Probe port 80 / 22 / 53</div>
+        </div>
         <label class="sw"><input type="checkbox" id="wd-en"><span class="sl"></span></label>
       </div>
       <div class="stat-grid">
@@ -243,37 +259,44 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
       </div>
       <div class="row" style="margin-top:12px">
         <button class="btn" onclick="saveWd()">Simpan Watchdog</button>
-        <button class="btn red" onclick="rebootTarget()">Reboot Target Sekarang</button>
+        <button class="btn red" onclick="rebootTarget()">Reboot Target</button>
       </div>
     </div>
   </section>
 
+  <!-- TAB 4: SISTEM -->
   <section id="t-sys" class="tab">
     <div class="card">
-      <div class="card-t" style="margin-bottom:8px">Wi-Fi (AP + STA Otomatis)</div>
+      <div class="card-t" style="margin-bottom:8px">Jaringan Wi-Fi (AP + STA)</div>
       <div class="grid2">
         <div><label>SSID Router / OpenWrt (STA)</label><input id="sta-s" placeholder="Nama Wi-Fi OpenWrt"></div>
         <div><label>Password STA</label><input id="sta-p" type="password" placeholder="Kosongkan jika tetap"></div>
       </div>
-      <details>
+      <details class="fold">
         <summary>Pengaturan Hotspot NodeMCU (AP)</summary>
         <div class="grid2" style="margin-top:8px">
           <div><label>SSID Hotspot (AP)</label><input id="ap-s" value="NodeMCU-Tool"></div>
-          <div><label>Password AP (min. 8 karakter)</label><input id="ap-p" type="password" placeholder="Kosongkan = Open"></div>
+          <div><label>Password AP (min. 8 karakter)</label><input id="ap-p" type="password" placeholder="Kosongkan jika tetap"></div>
+        </div>
+        <div style="margin-top:6px">
+          <label class="chk"><input type="checkbox" id="ap-open"> Jadikan AP Open (tanpa password)</label>
         </div>
       </details>
-      <button class="btn" style="margin-top:10px" onclick="saveWifi()">Simpan Wi-Fi</button>
+      <button class="btn" style="margin-top:10px" onclick="saveWifi()">Simpan &amp; Restart Wi-Fi</button>
     </div>
 
     <div class="card">
-      <div class="card-t" style="margin-bottom:8px">Waktu NTP, Lokasi Sholat, mDNS &amp; Tombol FLASH</div>
+      <div class="card-h" style="margin-bottom:8px">
+        <div class="card-t">Waktu, Lokasi &amp; Perangkat</div>
+        <button class="btn blue sm" onclick="syncNtp()">Sync NTP</button>
+      </div>
       <div class="grid2">
-        <div><label>Server NTP Lokal (OpenWrt)</label><input id="ntp-srv" placeholder="192.168.1.1"></div>
+        <div><label>Server NTP Lokal</label><input id="ntp-srv" placeholder="192.168.1.1"></div>
         <div><label>Zona Waktu (UTC Offset)</label><input id="ntp-tz" type="number" value="7"></div>
         <div><label>Lintang (Latitude)</label><input id="geo-lat" step="0.0001" placeholder="0.5071"></div>
         <div><label>Bujur (Longitude)</label><input id="geo-lon" step="0.0001" placeholder="101.4478"></div>
         <div><label>Nama mDNS (tanpa .local)</label><input id="sys-mdns" placeholder="nodemcu"></div>
-        <div><label>Fungsi Tombol FLASH (GPIO0)</label>
+        <div><label>Tombol FLASH (GPIO0)</label>
           <select id="btn-act">
             <option value="mute">Mute / Hentikan Buzzer</option>
             <option value="toggle_D1">Toggle Pin D1</option>
@@ -284,14 +307,11 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
           </select>
         </div>
       </div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn" onclick="saveSys()">Simpan Pengaturan</button>
-        <button class="btn blue" onclick="syncNtp()">Sync NTP Sekarang</button>
-      </div>
+      <button class="btn" style="margin-top:10px" onclick="saveSys()">Simpan Pengaturan</button>
     </div>
 
     <div class="card">
-      <div class="card-t" style="margin-bottom:8px">Backup &amp; OTA Update</div>
+      <div class="card-t" style="margin-bottom:8px">Backup &amp; Update Firmware (OTA)</div>
       <div class="row" style="margin-bottom:10px">
         <a class="btn sec sm" href="/api/backup" download="config.json" style="text-decoration:none">Download config.json</a>
         <label class="btn sec sm" style="margin:0;cursor:pointer">Restore config.json<input type="file" accept=".json" hidden onchange="restoreCfg(this.files[0])"></label>
@@ -302,22 +322,20 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
         <button class="btn" onclick="uploadOta()">Update OTA</button>
       </div>
       <div class="prog" id="ota-prog"><div id="ota-bar"></div></div>
-    </div>
 
-    <div class="card">
-      <div class="card-h">
-        <div class="card-t">Riwayat Log Update OTA</div>
-        <div class="row">
+      <details class="fold" id="ota-log-fold">
+        <summary>Riwayat Log OTA &amp; Aturan Auto-Hapus</summary>
+        <div class="grid2" style="margin-top:8px;margin-bottom:8px">
+          <div><label>Auto-Hapus Umur (hari, 0=mati)</label><input id="ota-days" type="number" min="0" value="30"></div>
+          <div><label>Batas Jumlah Entri (0=mati)</label><input id="ota-max" type="number" min="0" value="20"></div>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn sec sm" onclick="saveOtaLogCfg()">Simpan Aturan</button>
           <button class="btn sec sm" onclick="loadOtaLog()">Muat Ulang</button>
           <button class="btn red sm" onclick="clearOtaLog()">Hapus Log</button>
         </div>
-      </div>
-      <div class="grid2" style="margin-bottom:8px">
-        <div><label>Auto-Hapus Umur (hari, 0=mati)</label><input id="ota-days" type="number" min="0" value="30"></div>
-        <div><label>Batas Jumlah Entri (0=mati)</label><input id="ota-max" type="number" min="0" value="20"></div>
-      </div>
-      <button class="btn sec sm" style="margin-bottom:8px" onclick="saveOtaLogCfg()">Simpan Aturan Auto-Hapus</button>
-      <div class="log-box" id="ota-log">Memuat log...</div>
+        <div class="log-box" id="ota-log">Memuat log...</div>
+      </details>
     </div>
   </section>
 </main>
@@ -363,13 +381,13 @@ function renderPins(){
           <option value="watchdog" ${c.mode==='watchdog'?'selected':''}>Watchdog</option>
         </select>
       </div>
-      <details>
-        <summary>Pengaturan Timer, Hari &amp; Relay</summary>
+      <details class="fold">
+        <summary>Timer, Hari &amp; Relay</summary>
         <div class="grid2" style="margin-top:6px">
           <div><label>Offset Sholat (mnt)</label><input type="number" value="${c.off}" onchange="pinCfg['${p}'].off=+this.value"></div>
           <div><label>Durasi Sholat (mnt)</label><input type="number" min="1" value="${c.dur}" onchange="pinCfg['${p}'].dur=+this.value"></div>
-          <div><label>Jam ON (Mode Jadwal)</label><input type="time" value="${c.onT||'06:00'}" onchange="pinCfg['${p}'].onT=this.value"></div>
-          <div><label>Jam OFF (Mode Jadwal)</label><input type="time" value="${c.offT||'18:00'}" onchange="pinCfg['${p}'].offT=this.value"></div>
+          <div><label>Jam ON (Jadwal)</label><input type="time" value="${c.onT||'06:00'}" onchange="pinCfg['${p}'].onT=this.value"></div>
+          <div><label>Jam OFF (Jadwal)</label><input type="time" value="${c.offT||'18:00'}" onchange="pinCfg['${p}'].offT=this.value"></div>
         </div>
         <div style="margin-top:6px">
           <label>Auto-Off (detik, 0=nonaktif)</label>
@@ -379,9 +397,9 @@ function renderPins(){
           <label>Hari Aktif (Mode Jadwal)</label>
           <div class="days">${dayHtml}</div>
         </div>
-        <label class="row" style="margin-top:6px;cursor:pointer;display:inline-flex">
-          <input type="checkbox" ${c.alow?'checked':''} onchange="pinCfg['${p}'].alow=this.checked" style="width:auto"> Active-LOW (relay aktif saat LOW)
-        </label>
+        <div style="margin-top:6px">
+          <label class="chk"><input type="checkbox" ${c.alow?'checked':''} onchange="pinCfg['${p}'].alow=this.checked"> Active-LOW (relay aktif saat LOW)</label>
+        </div>
         <button class="btn sec sm" style="margin-top:8px;width:100%" onclick="savePin('${p}')">Simpan ${p}</button>
       </details>
     </div>`;
@@ -414,6 +432,7 @@ async function loadState(){
     $('bz-pin').value=d.bz.pin||'';$('bz-pas').value=d.bz.pas?'1':'0';
     $('bz-freq').value=d.bz.freq||2000;$('bz-on').value=d.bz.on||150;$('bz-off').value=d.bz.off||150;
     $('bz-sh').value=d.bz.sh??3;$('bz-jd').value=d.bz.jd??2;$('bz-ot').value=d.bz.ot??1;
+    $('bz-sum').textContent=d.bz.pin?`Pin ${d.bz.pin} • ${d.bz.pas?'Pasif':'Aktif'}`:'Status: Nonaktif';
   }
   if(d.baud)$('u-baud').value=d.baud;
   if(d.wd){
@@ -425,6 +444,7 @@ async function loadState(){
   }
   if(d.sys){
     $('sta-s').value=d.sys.staS||'';$('ap-s').value=d.sys.apS||'NodeMCU-Tool';
+    $('ap-open').checked=!!d.sys.apOpen;
     $('ntp-srv').value=d.sys.ntp||'';$('ntp-tz').value=d.sys.tz??7;
     $('geo-lat').value=d.sys.lat||'';$('geo-lon').value=d.sys.lon||'';
     $('sys-mdns').value=d.sys.mdns||'nodemcu';
@@ -437,11 +457,15 @@ async function loadState(){
 function togglePin(p,v){pinCfg[p].on=v;api('/api/pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p,on:v})}).then(()=>toast(p+' '+(v?'ON':'OFF')))}
 function savePin(p){api('/api/pin/cfg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p,...pinCfg[p]})}).then(()=>toast('Timer '+p+' disimpan'))}
 function saveBuzzer(){
+  const pin=$('bz-pin').value,pas=$('bz-pas').value==='1';
   api('/api/buzzer/cfg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-    pin:$('bz-pin').value,pas:$('bz-pas').value==='1',freq:+$('bz-freq').value,
+    pin,pas,freq:+$('bz-freq').value,
     on:+$('bz-on').value,off:+$('bz-off').value,
     sh:+$('bz-sh').value,jd:+$('bz-jd').value,ot:+$('bz-ot').value
-  })}).then(()=>toast('Buzzer disimpan'));
+  })}).then(()=>{
+    $('bz-sum').textContent=pin?`Pin ${pin} • ${pas?'Pasif':'Aktif'}`:'Status: Nonaktif';
+    toast('Buzzer disimpan');
+  });
 }
 function testBuzzer(stop){
   api('/api/buzzer/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stop:!!stop,cnt:+$('bz-ot').value||1})})
@@ -476,7 +500,7 @@ async function pollUart(){
 }
 function saveWd(){api('/api/wd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({en:$('wd-en').checked,ip:$('wd-ip').value,pin:$('wd-pin').value,int:+$('wd-int').value,max:+$('wd-max').value,rst:+$('wd-rst').value})}).then(()=>toast('Watchdog disimpan'))}
 function rebootTarget(){if(confirm('Putus & nyalakan ulang daya target?'))api('/api/wd/reboot',{method:'POST'}).then(()=>toast('Reboot dikirim'))}
-function saveWifi(){api('/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({staS:$('sta-s').value,staP:$('sta-p').value,apS:$('ap-s').value,apP:$('ap-p').value})}).then(()=>toast('Wi-Fi disimpan, restart...'))}
+function saveWifi(){api('/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({staS:$('sta-s').value,staP:$('sta-p').value,apS:$('ap-s').value,apP:$('ap-p').value,apOpen:$('ap-open').checked})}).then(()=>toast('Wi-Fi disimpan, restart...'))}
 function saveSys(){
   api('/api/sys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     ntp:$('ntp-srv').value,tz:+$('ntp-tz').value,lat:+$('geo-lat').value,lon:+$('geo-lon').value,

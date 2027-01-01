@@ -112,8 +112,9 @@ inline String buildStateJson() {
     snprintf(dateBuf, sizeof(dateBuf), "%02d-%02d-%04d", t->tm_mday, t->tm_mon + 1, t->tm_year + 1900);
   }
 
-  String j = "{";
-  j += "\"ip\":\"" + getActiveIp() + "\",";
+  String j;
+  j.reserve(1280);
+  j += "{\"ip\":\"" + getActiveIp() + "\",";
   j += "\"mdns\":\"" + jsonEscape(cfg.mdnsName) + "\",";
   j += "\"staOk\":" + String(WiFi.status() == WL_CONNECTED ? "true" : "false") + ",";
   j += "\"wifi\":\"" + String(WiFi.status() == WL_CONNECTED ? ("STA: " + WiFi.SSID()) : "AP Only") + "\",";
@@ -153,7 +154,8 @@ inline String buildStateJson() {
        ",\"rst\":" + cfg.wdResetSec +
        ",\"online\":" + (wdOnline ? "true" : "false") + ",\"fail\":" + wdFailCount + "},";
   j += "\"sys\":{\"staS\":\"" + jsonEscape(cfg.staSsid) + "\",\"apS\":\"" + jsonEscape(cfg.apSsid) +
-       "\",\"ntp\":\"" + jsonEscape(cfg.ntpServer) + "\",\"tz\":" + cfg.tzOffset +
+       "\",\"apOpen\":" + String(strlen(cfg.apPass) < 8 ? "true" : "false") +
+       ",\"ntp\":\"" + jsonEscape(cfg.ntpServer) + "\",\"tz\":" + cfg.tzOffset +
        ",\"lat\":" + String(cfg.latitude, 4) + ",\"lon\":" + String(cfg.longitude, 4) +
        ",\"mdns\":\"" + jsonEscape(cfg.mdnsName) +
        "\",\"btnAct\":\"" + jsonEscape(cfg.btnAction) +
@@ -279,14 +281,20 @@ inline void setupWebServer() {
   server.on("/api/wifi", HTTP_POST, []() {
     String body = server.arg("plain");
     char pass[65] = {0};
+    bool apOpen = false;
     extractJsonStr(body, "staS", cfg.staSsid, sizeof(cfg.staSsid));
     if (extractJsonStr(body, "staP", pass, sizeof(pass)) && strlen(pass) > 0) {
       strlcpy(cfg.staPass, pass, sizeof(cfg.staPass));
     }
     extractJsonStr(body, "apS", cfg.apSsid, sizeof(cfg.apSsid));
-    memset(pass, 0, sizeof(pass));
-    if (extractJsonStr(body, "apP", pass, sizeof(pass))) {
-      strlcpy(cfg.apPass, pass, sizeof(cfg.apPass));
+    extractJsonBool(body, "apOpen", apOpen);
+    if (apOpen) {
+      cfg.apPass[0] = '\0';
+    } else {
+      memset(pass, 0, sizeof(pass));
+      if (extractJsonStr(body, "apP", pass, sizeof(pass)) && strlen(pass) > 0) {
+        strlcpy(cfg.apPass, pass, sizeof(cfg.apPass));
+      }
     }
     saveConfig();
     server.send(200, "application/json", "{\"ok\":true}");
@@ -306,6 +314,7 @@ inline void setupWebServer() {
     extractJsonStr(body, "mdns", cfg.mdnsName, sizeof(cfg.mdnsName));
     extractJsonStr(body, "btnAct", cfg.btnAction, sizeof(cfg.btnAction));
     ptCache.yday = -1;
+    ntpConfigured = false;
     saveConfig();
     if (strcmp(oldMdns, cfg.mdnsName) != 0) startMdns();
     server.send(200, "application/json", "{\"ok\":true}");

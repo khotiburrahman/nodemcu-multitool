@@ -134,14 +134,12 @@ inline void loopAutoOff() {
   if (nowMs - lastAutoOffTick < 250) return;
   lastAutoOffTick = nowMs;
 
+  int bzIdx = pinIndexByName(cfg.bzPin);
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
+    if (i == bzIdx && isBuzzerPlaying()) continue;
     if (cfg.pins[i].state && cfg.pins[i].autoOffSec > 0 && pinOnMs[i] > 0) {
       if (nowMs - pinOnMs[i] >= (unsigned long)cfg.pins[i].autoOffSec * 1000UL) {
-        if (pinIndexByName(cfg.bzPin) == i && isBuzzerPlaying()) {
-          stopBuzzer();
-        } else {
-          setPinState(i, false);
-        }
+        setPinState(i, false);
       }
     }
   }
@@ -161,8 +159,10 @@ inline void loopGpioScheduler() {
   int curMin = t->tm_hour * 60 + t->tm_min;
   int wday = t->tm_wday; // 0=Min .. 6=Sab
   int todayKey = t->tm_yday * 1440;
+  int bzIdx = pinIndexByName(cfg.bzPin);
 
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
+    if (i == bzIdx) continue; // Hindari bentrok dengan pin buzzer
     if (strcmp(cfg.pins[i].mode, "jadwal") != 0) continue;
 
     int onMin = parseMinutesHHMM(cfg.pins[i].onTime);
