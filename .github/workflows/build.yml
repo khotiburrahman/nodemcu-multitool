@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p build
           arduino-cli compile \
-            --fqbn esp8266:esp8266:nodemcuv2:eesz=4M2M,xtal=80,opt=osstd \
+            --fqbn esp8266:esp8266:nodemcuv2:eesz=4M2M,xtal=80 \
             --output-dir build \
             src/nodemcu_multitool
           gzip -9 -k -f build/nodemcu_multitool.ino.bin
