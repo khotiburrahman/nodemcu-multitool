@@ -191,6 +191,7 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
         </div>
         <div><label>Interval Cek (detik)</label><input id="wd-int" type="number" min="10" value="60"></div>
         <div><label>Batas Gagal sebelum Reboot</label><input id="wd-max" type="number" min="1" value="3"></div>
+        <div><label>Durasi Reset Relay (detik)</label><input id="wd-rst" type="number" min="1" value="5"></div>
       </div>
       <div class="row" style="margin-top:12px">
         <button class="btn" onclick="saveWd()">Simpan Watchdog</button>
@@ -252,7 +253,7 @@ summary{font-size:12px;color:var(--acc2);cursor:pointer;user-select:none;font-we
 const $=id=>document.getElementById(id);
 const PINS=['D1','D2','D5','D6'];
 let logBuf=[],paused=false,nextEpoch=0,pinCfg={};
-PINS.forEach(p=>pinCfg[p]={on:false,mode:'manual',off:-10,dur:15});
+PINS.forEach(p=>pinCfg[p]={on:false,alow:false,mode:'manual',off:-10,dur:15,onT:'06:00',offT:'18:00'});
 
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
 
@@ -263,7 +264,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 
 function renderPins(){
   $('pin-grid').innerHTML=PINS.map(p=>{
-    const c=pinCfg[p]||{on:false,mode:'manual',off:-10,dur:15};
+    const c=pinCfg[p]||{on:false,alow:false,mode:'manual',off:-10,dur:15,onT:'06:00',offT:'18:00'};
     return `<div class="pin-card">
       <div class="row-sb">
         <strong>Pin ${p}</strong>
@@ -273,15 +274,21 @@ function renderPins(){
         <select onchange="pinCfg['${p}'].mode=this.value">
           <option value="manual" ${c.mode==='manual'?'selected':''}>Manual</option>
           <option value="sholat" ${c.mode==='sholat'?'selected':''}>Ikut Jadwal Sholat</option>
+          <option value="jadwal" ${c.mode==='jadwal'?'selected':''}>Jadwal Jam (ON/OFF)</option>
           <option value="watchdog" ${c.mode==='watchdog'?'selected':''}>Watchdog</option>
         </select>
       </div>
       <details>
-        <summary>Pengaturan Timer</summary>
+        <summary>Pengaturan Timer &amp; Relay</summary>
         <div class="grid2" style="margin-top:6px">
-          <div><label>Offset (mnt)</label><input type="number" value="${c.off}" onchange="pinCfg['${p}'].off=+this.value"></div>
-          <div><label>Durasi (mnt)</label><input type="number" min="1" value="${c.dur}" onchange="pinCfg['${p}'].dur=+this.value"></div>
+          <div><label>Offset Sholat (mnt)</label><input type="number" value="${c.off}" onchange="pinCfg['${p}'].off=+this.value"></div>
+          <div><label>Durasi Sholat (mnt)</label><input type="number" min="1" value="${c.dur}" onchange="pinCfg['${p}'].dur=+this.value"></div>
+          <div><label>Jam ON (Mode Jadwal)</label><input type="time" value="${c.onT||'06:00'}" onchange="pinCfg['${p}'].onT=this.value"></div>
+          <div><label>Jam OFF (Mode Jadwal)</label><input type="time" value="${c.offT||'18:00'}" onchange="pinCfg['${p}'].offT=this.value"></div>
         </div>
+        <label class="row" style="margin-top:6px;cursor:pointer;display:inline-flex">
+          <input type="checkbox" ${c.alow?'checked':''} onchange="pinCfg['${p}'].alow=this.checked" style="width:auto"> Active-LOW (relay aktif saat LOW)
+        </label>
         <button class="btn sec sm" style="margin-top:8px;width:100%" onclick="savePin('${p}')">Simpan ${p}</button>
       </details>
     </div>`;
@@ -312,7 +319,8 @@ async function loadState(){
   if(d.baud)$('u-baud').value=d.baud;
   if(d.wd){
     $('wd-en').checked=!!d.wd.en;$('wd-ip').value=d.wd.ip||'';
-    $('wd-pin').value=d.wd.pin||'D5';$('wd-int').value=d.wd.int||60;$('wd-max').value=d.wd.max||3;
+    $('wd-pin').value=d.wd.pin||'D5';$('wd-int').value=d.wd.int||60;
+    $('wd-max').value=d.wd.max||3;$('wd-rst').value=d.wd.rst||5;
     $('wd-st-ip').textContent=d.wd.ip||'-';$('wd-st-ok').textContent=d.wd.online?'Online':'Offline';
     $('wd-st-fail').textContent=d.wd.fail||0;
   }
@@ -352,7 +360,7 @@ async function pollUart(){
     try{const r=await fetch('/api/uart/read');if(r.ok){const t=await r.text();if(t)appendLog(t,false)}}catch(e){}
   }
 }
-function saveWd(){api('/api/wd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({en:$('wd-en').checked,ip:$('wd-ip').value,pin:$('wd-pin').value,int:+$('wd-int').value,max:+$('wd-max').value})}).then(()=>toast('Watchdog disimpan'))}
+function saveWd(){api('/api/wd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({en:$('wd-en').checked,ip:$('wd-ip').value,pin:$('wd-pin').value,int:+$('wd-int').value,max:+$('wd-max').value,rst:+$('wd-rst').value})}).then(()=>toast('Watchdog disimpan'))}
 function rebootTarget(){if(confirm('Putus & nyalakan ulang daya target?'))api('/api/wd/reboot',{method:'POST'}).then(()=>toast('Reboot dikirim'))}
 function saveWifi(){api('/api/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({staS:$('sta-s').value,staP:$('sta-p').value,apS:$('ap-s').value,apP:$('ap-p').value})}).then(()=>toast('Wi-Fi disimpan, restart...'))}
 function saveSys(){api('/api/sys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ntp:$('ntp-srv').value,tz:+$('ntp-tz').value,lat:+$('geo-lat').value,lon:+$('geo-lon').value})}).then(()=>toast('Waktu & lokasi disimpan'))}

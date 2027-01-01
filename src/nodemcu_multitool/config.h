@@ -17,9 +17,12 @@ static const char* CTRL_NAME[NUM_CTRL_PINS] = {"D1", "D2", "D5", "D6"};
 
 struct PinConfig {
   bool state;
-  char mode[12];  // "manual", "sholat", "watchdog"
+  bool activeLow;
+  char mode[12];    // "manual", "sholat", "jadwal", "watchdog"
   int16_t offsetMin;
   uint16_t durationMin;
+  char onTime[6];   // "HH:MM"
+  char offTime[6];  // "HH:MM"
 };
 
 struct AppConfig {
@@ -37,6 +40,7 @@ struct AppConfig {
   char wdPin[4];
   uint16_t wdIntervalSec;
   uint8_t wdMaxFail;
+  uint16_t wdResetSec;
   PinConfig pins[NUM_CTRL_PINS];
 };
 
@@ -52,7 +56,8 @@ inline int pinIndexByName(const char* name) {
 inline void setPinState(int idx, bool on) {
   if (idx < 0 || idx >= NUM_CTRL_PINS) return;
   cfg.pins[idx].state = on;
-  digitalWrite(CTRL_GPIO[idx], on ? HIGH : LOW);
+  bool level = cfg.pins[idx].activeLow ? !on : on;
+  digitalWrite(CTRL_GPIO[idx], level ? HIGH : LOW);
 }
 
 inline void initDefaultConfig() {
@@ -68,11 +73,15 @@ inline void initDefaultConfig() {
   strlcpy(cfg.wdPin, "D5", sizeof(cfg.wdPin));
   cfg.wdIntervalSec = 60;
   cfg.wdMaxFail = 3;
+  cfg.wdResetSec = 5;
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     cfg.pins[i].state = false;
+    cfg.pins[i].activeLow = false;
     strlcpy(cfg.pins[i].mode, "manual", sizeof(cfg.pins[i].mode));
     cfg.pins[i].offsetMin = -10;
     cfg.pins[i].durationMin = 15;
+    strlcpy(cfg.pins[i].onTime, "06:00", sizeof(cfg.pins[i].onTime));
+    strlcpy(cfg.pins[i].offTime, "18:00", sizeof(cfg.pins[i].offTime));
   }
 }
 
@@ -149,14 +158,18 @@ inline String configToJson(bool includePass = true) {
   j += "\"wdPin\":\"" + jsonEscape(cfg.wdPin) + "\",";
   j += "\"wdInt\":" + String(cfg.wdIntervalSec) + ",";
   j += "\"wdMax\":" + String(cfg.wdMaxFail) + ",";
+  j += "\"wdRst\":" + String(cfg.wdResetSec) + ",";
   j += "\"pins\":{";
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     if (i) j += ",";
     j += String("\"") + CTRL_NAME[i] + "\":{";
     j += "\"on\":" + String(cfg.pins[i].state ? "true" : "false") + ",";
+    j += "\"alow\":" + String(cfg.pins[i].activeLow ? "true" : "false") + ",";
     j += "\"mode\":\"" + String(cfg.pins[i].mode) + "\",";
     j += "\"off\":" + String(cfg.pins[i].offsetMin) + ",";
-    j += "\"dur\":" + String(cfg.pins[i].durationMin) + "}";
+    j += "\"dur\":" + String(cfg.pins[i].durationMin) + ",";
+    j += "\"onT\":\"" + jsonEscape(cfg.pins[i].onTime) + "\",";
+    j += "\"offT\":\"" + jsonEscape(cfg.pins[i].offTime) + "\"}";
   }
   j += "}}";
   return j;
@@ -186,6 +199,7 @@ inline void applyConfigJson(const String& j) {
   extractJsonStr(j, "wdPin", cfg.wdPin, sizeof(cfg.wdPin));
   if (extractJsonNum(j, "wdInt", n)) cfg.wdIntervalSec = (uint16_t)n;
   if (extractJsonNum(j, "wdMax", n)) cfg.wdMaxFail = (uint8_t)n;
+  if (extractJsonNum(j, "wdRst", n)) cfg.wdResetSec = (uint16_t)n;
 
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     String key = String("\"") + CTRL_NAME[i] + "\":{";
@@ -198,6 +212,9 @@ inline void applyConfigJson(const String& j) {
         if (extractJsonNum(sub, "off", n)) cfg.pins[i].offsetMin = (int16_t)n;
         if (extractJsonNum(sub, "dur", n)) cfg.pins[i].durationMin = (uint16_t)n;
         if (extractJsonBool(sub, "on", b)) cfg.pins[i].state = b;
+        if (extractJsonBool(sub, "alow", b)) cfg.pins[i].activeLow = b;
+        extractJsonStr(sub, "onT", cfg.pins[i].onTime, sizeof(cfg.pins[i].onTime));
+        extractJsonStr(sub, "offT", cfg.pins[i].offTime, sizeof(cfg.pins[i].offTime));
       }
     }
   }
@@ -220,6 +237,6 @@ inline void loadConfig() {
 inline void initPins() {
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     pinMode(CTRL_GPIO[i], OUTPUT);
-    digitalWrite(CTRL_GPIO[i], LOW);
+    setPinState(i, cfg.pins[i].state);
   }
 }

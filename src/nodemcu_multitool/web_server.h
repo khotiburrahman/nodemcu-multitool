@@ -43,12 +43,16 @@ inline String buildStateJson() {
   for (int i = 0; i < NUM_CTRL_PINS; i++) {
     if (i) j += ",";
     j += String("\"") + CTRL_NAME[i] + "\":{\"on\":" + (cfg.pins[i].state ? "true" : "false") +
+         ",\"alow\":" + (cfg.pins[i].activeLow ? "true" : "false") +
          ",\"mode\":\"" + cfg.pins[i].mode + "\",\"off\":" + cfg.pins[i].offsetMin +
-         ",\"dur\":" + cfg.pins[i].durationMin + "}";
+         ",\"dur\":" + cfg.pins[i].durationMin +
+         ",\"onT\":\"" + jsonEscape(cfg.pins[i].onTime) + "\"" +
+         ",\"offT\":\"" + jsonEscape(cfg.pins[i].offTime) + "\"}";
   }
   j += "},\"wd\":{\"en\":" + String(cfg.wdEnabled ? "true" : "false") +
        ",\"ip\":\"" + jsonEscape(cfg.wdIp) + "\",\"pin\":\"" + cfg.wdPin +
        "\",\"int\":" + cfg.wdIntervalSec + ",\"max\":" + cfg.wdMaxFail +
+       ",\"rst\":" + cfg.wdResetSec +
        ",\"online\":" + (wdOnline ? "true" : "false") + ",\"fail\":" + wdFailCount + "},";
   j += "\"sys\":{\"staS\":\"" + jsonEscape(cfg.staSsid) + "\",\"apS\":\"" + jsonEscape(cfg.apSsid) +
        "\",\"ntp\":\"" + jsonEscape(cfg.ntpServer) + "\",\"tz\":" + cfg.tzOffset +
@@ -86,9 +90,16 @@ inline void setupWebServer() {
     int idx = pinIndexByName(name);
     if (idx >= 0) {
       double n;
+      bool b;
       extractJsonStr(body, "mode", cfg.pins[idx].mode, sizeof(cfg.pins[idx].mode));
       if (extractJsonNum(body, "off", n)) cfg.pins[idx].offsetMin = (int16_t)n;
       if (extractJsonNum(body, "dur", n)) cfg.pins[idx].durationMin = (uint16_t)n;
+      if (extractJsonBool(body, "alow", b)) {
+        cfg.pins[idx].activeLow = b;
+        setPinState(idx, cfg.pins[idx].state);
+      }
+      extractJsonStr(body, "onT", cfg.pins[idx].onTime, sizeof(cfg.pins[idx].onTime));
+      extractJsonStr(body, "offT", cfg.pins[idx].offTime, sizeof(cfg.pins[idx].offTime));
       saveConfig();
     }
     server.send(200, "application/json", "{\"ok\":true}");
@@ -120,6 +131,7 @@ inline void setupWebServer() {
     extractJsonStr(body, "pin", cfg.wdPin, sizeof(cfg.wdPin));
     if (extractJsonNum(body, "int", n)) cfg.wdIntervalSec = (uint16_t)n;
     if (extractJsonNum(body, "max", n)) cfg.wdMaxFail = (uint8_t)n;
+    if (extractJsonNum(body, "rst", n)) cfg.wdResetSec = (uint16_t)n;
     saveConfig();
     server.send(200, "application/json", "{\"ok\":true}");
   });

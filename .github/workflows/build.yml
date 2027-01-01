@@ -21,6 +21,9 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install esp8266:esp8266
 
+      - name: Compress Web UI
+        run: python3 tools/compress_ui.py
+
       - name: Compile Firmware
         run: |
           arduino-cli compile \

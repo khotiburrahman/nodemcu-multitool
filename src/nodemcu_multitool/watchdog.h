@@ -34,7 +34,8 @@ inline void triggerWdReboot() {
 
 inline void loopWatchdog() {
   if (wdRebooting) {
-    if (millis() - wdRebootStart >= 5000) {
+    unsigned long resetMs = (unsigned long)max((uint16_t)1, cfg.wdResetSec) * 1000UL;
+    if (millis() - wdRebootStart >= resetMs) {
       int idx = pinIndexByName(cfg.wdPin);
       if (idx >= 0) setPinState(idx, false);
       wdRebooting = false;
