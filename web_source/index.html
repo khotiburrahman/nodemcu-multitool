@@ -192,9 +192,9 @@ details.fold[open]>summary:before{content:"▾ ";color:var(--acc)}
       <div class="card-h">
         <div>
           <div class="card-t">Wireless UART (D7 RX / D8 TX)</div>
-          <div class="sub">PuTTY Raw TCP: <strong id="tcp-info">IP:2323</strong></div>
+          <div class="sub">WebSocket: <strong id="ws-info">port 81</strong> • PuTTY: <strong id="tcp-info">IP:2323</strong></div>
         </div>
-        <span class="badge ok" id="uart-st">Aktif</span>
+        <span class="badge warn" id="uart-st">WS Idle</span>
       </div>
       <div class="term-tools">
         <select id="u-baud" onchange="setBaud()">
@@ -347,6 +347,7 @@ const $=id=>document.getElementById(id);
 const PINS=['D1','D2','D5','D6'];
 const DAY_LBL=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
 let logBuf=[],paused=false,nextEpoch=0,pinCfg={};
+let ws=null,wsTimer=null,wsDec=new TextDecoder('utf-8',{fatal:false});
 PINS.forEach(p=>pinCfg[p]={on:false,alow:false,mode:'manual',off:-10,dur:15,onT:'06:00',offT:'18:00',aOff:0,days:127});
 
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
@@ -355,7 +356,48 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,.tab').forEach(e=>e.classList.remove('active'));
   b.classList.add('active');$(b.dataset.tab).classList.add('active');
   if(b.dataset.tab==='t-sys')loadOtaLog();
+  if(b.dataset.tab==='t-uart')connectWs();else disconnectWs();
 });
+
+function setUartBadge(txt,cls){
+  const el=$('uart-st');
+  el.textContent=paused?'Paused':txt;
+  el.className='badge '+(paused?'warn':cls);
+}
+
+function connectWs(){
+  if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING))return;
+  clearTimeout(wsTimer);
+  try{
+    ws=new WebSocket(`ws://${location.hostname}:81/`);
+    ws.binaryType='arraybuffer';
+    setUartBadge('WS Menghubung','warn');
+    ws.onopen=()=>{setUartBadge('WS Live','ok')};
+    ws.onmessage=e=>{
+      const txt=typeof e.data==='string'?e.data:wsDec.decode(e.data,{stream:true});
+      if(txt)appendLog(txt,false);
+    };
+    ws.onerror=()=>{setUartBadge('HTTP Fallback','err')};
+    ws.onclose=()=>{
+      ws=null;
+      setUartBadge('HTTP Fallback','warn');
+      if($('t-uart').classList.contains('active')){
+        wsTimer=setTimeout(connectWs,2500);
+      }
+    };
+  }catch(e){
+    setUartBadge('HTTP Fallback','err');
+  }
+}
+
+function disconnectWs(){
+  clearTimeout(wsTimer);
+  if(ws){
+    const s=ws;ws=null;
+    s.onclose=null;
+    s.close();
+  }
+}
 
 function toggleDay(p,d,chk){
   let m=pinCfg[p].days??127;
@@ -414,7 +456,7 @@ async function api(url,opt){
 async function loadState(){
   const d=await api('/api/state');
   if(!d)return;
-  if(d.ip){$('st-ip').textContent='IP: '+d.ip;$('tcp-info').textContent=d.ip+':2323'}
+  if(d.ip){$('st-ip').textContent='IP: '+d.ip;$('tcp-info').textContent=d.ip+':2323';$('ws-info').textContent=d.ip+':81'}
   if(d.mdns){$('st-mdns').textContent=d.mdns+'.local'}
   if(d.wifi){$('st-wifi').textContent=d.wifi;$('st-wifi').className='badge '+(d.staOk?'ok':'warn')}
   if(d.ntpSync!==undefined){$('st-ntp').textContent=d.ntpSync?'NTP: OK':'NTP: Lokal'}
@@ -472,7 +514,13 @@ function testBuzzer(stop){
     .then(()=>toast(stop?'Buzzer dihentikan':'Tes bunyi dikirim'));
 }
 function setBaud(){api('/api/uart/baud?v='+$('u-baud').value).then(()=>toast('Baudrate: '+$('u-baud').value))}
-function togglePause(){paused=!paused;$('btn-pause').textContent=paused?'Resume':'Pause';$('uart-st').textContent=paused?'Paused':'Aktif';$('uart-st').className='badge '+(paused?'warn':'ok')}
+function togglePause(){
+  paused=!paused;
+  $('btn-pause').textContent=paused?'Resume':'Pause';
+  if(ws&&ws.readyState===WebSocket.OPEN)setUartBadge('WS Live','ok');
+  else setUartBadge('HTTP Fallback','warn');
+  if(!paused)renderTerm();
+}
 function clearTerm(){logBuf=[];$('term-box').textContent=''}
 function appendLog(txt,isTx){
   if(!txt)return;
@@ -490,11 +538,17 @@ function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function sendUart(){
   const i=$('u-in'),v=i.value,eol=$('u-eol').value.replace('\\r','\r').replace('\\n','\n');
   if(!v&&!eol)return;
-  fetch('/api/uart/send',{method:'POST',headers:{'Content-Type':'text/plain'},body:v+eol});
+  const payload=v+eol;
+  if(ws&&ws.readyState===WebSocket.OPEN){
+    ws.send(payload);
+  }else{
+    fetch('/api/uart/send',{method:'POST',headers:{'Content-Type':'text/plain'},body:payload});
+  }
   appendLog(v+'\n',true);i.value='';
 }
 async function pollUart(){
-  if($('t-uart').classList.contains('active')&&!paused){
+  // Hanya polling HTTP jika WebSocket tidak sedang terhubung
+  if($('t-uart').classList.contains('active')&&!paused&&(!ws||ws.readyState!==WebSocket.OPEN)){
     try{const r=await fetch('/api/uart/read');if(r.ok){const t=await r.text();if(t)appendLog(t,false)}}catch(e){}
   }
 }

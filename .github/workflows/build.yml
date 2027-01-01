@@ -21,6 +21,11 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install esp8266:esp8266
 
+      - name: Install Libraries
+        run: |
+          arduino-cli lib update-index
+          arduino-cli lib install "WebSockets"
+
       - name: Compress Web UI
         run: python3 tools/compress_ui.py
 
