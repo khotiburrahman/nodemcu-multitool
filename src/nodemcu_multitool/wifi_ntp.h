@@ -1,9 +1,15 @@
 #pragma once
 #include <ESP8266WiFi.h>
 #include <time.h>
+#include <lwip/napt.h>
+#include <lwip/dns.h>
 #include "config.h"
 
+#define NAPT      1000
+#define NAPT_PORT 10
+
 static bool ntpSynced = false;
+static bool naptStarted = false;
 static unsigned long lastNtpAttempt = 0;
 
 inline bool syncNtpNow() {
@@ -19,6 +25,22 @@ inline bool syncNtpNow() {
     delay(100);
   }
   return false;
+}
+
+inline void enableNatRouter() {
+  if (naptStarted || WiFi.status() != WL_CONNECTED) return;
+
+  // Teruskan DNS dari STA (OpenWrt) ke klien SoftAP agar internet jalan
+  auto& server = WiFi.softAPDhcpServer();
+  server.setDns(WiFi.dnsIP(0));
+  server.end();
+  server.begin();
+
+  err_t ret = ip_napt_init(NAPT, NAPT_PORT);
+  if (ret == ERR_OK) {
+    ip_napt_enable_no(SOFTAP_IF, 1);
+    naptStarted = true;
+  }
 }
 
 inline void setupWifi() {
@@ -41,9 +63,14 @@ inline String getActiveIp() {
 
 inline void loopWifiNtp() {
   if (WiFi.status() == WL_CONNECTED) {
+    if (!naptStarted) {
+      enableNatRouter();
+    }
     if (!ntpSynced && (millis() - lastNtpAttempt > 15000 || lastNtpAttempt == 0)) {
       lastNtpAttempt = millis();
       syncNtpNow();
     }
+  } else {
+    naptStarted = false;
   }
 }
